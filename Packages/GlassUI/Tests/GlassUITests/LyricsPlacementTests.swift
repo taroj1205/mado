@@ -52,4 +52,32 @@ import Testing
         #expect(placed.remaining == 2)
         #expect(placed.ahead == [Lyrics.Step(seconds: 2, reach: 1)])
     }
+
+    @Test func lettersJoinedIntoOneGlyphShareItsWidth() {
+        let text = "क्षमा"
+        let placement = LyricsWrap(text, font: font, width: 500, lines: 1)
+            .placement(widths: [width(text)])
+        let edges = (0...5).map { placement.place(Double($0) / 5) }
+        #expect(zip(edges, edges.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test func rightToLeftLinesFillEvenlyInsteadOfJumping() {
+        let text = "שלום עולם"
+        let placement = LyricsWrap(text, font: font, width: 500, lines: 1)
+            .placement(widths: [width(text)])
+        #expect(placement == .even)
+        #expect(placement.place(0.5) == 0.5)
+    }
+
+    @Test func refittingWithNewLetterPositionsMovesARunningFill() {
+        let wipes = WipeLines()
+        let row = [CGRect(x: 0, y: 0, width: 100, height: 24)]
+        let scale = { (wipes.strips[0].value(forKeyPath: "transform.scale.x") as? Double) ?? 0 }
+        wipes.fit(row, placement: .even)
+        wipes.run(WipeSweep(start: 0.5, remaining: 2, ahead: []), playing: false, restart: true)
+        #expect(abs(scale() - 0.5) < 1e-9)
+        let starts = [LyricsPlacement.Start(row: 0, offset: 0), .init(row: 0, offset: 80)]
+        wipes.fit(row, placement: LyricsPlacement(starts: starts, widths: [100]))
+        #expect(abs(scale() - 0.8) < 1e-9)
+    }
 }

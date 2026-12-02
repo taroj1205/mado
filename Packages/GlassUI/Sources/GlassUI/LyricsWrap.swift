@@ -25,7 +25,9 @@ struct LyricsWrap {
         unsafe manager.enumerateLineFragments(forGlyphRange: range) { rect, used, _, glyphs, _ in
             for glyph in glyphs.location..<NSMaxRange(glyphs) {
                 let character = manager.characterIndexForGlyph(at: glyph)
-                guard spots.indices.contains(character), spots[character] == nil else { continue }
+                guard manager.propertyForGlyph(at: glyph) != .null,
+                    spots.indices.contains(character), spots[character] == nil
+                else { continue }
                 let offset = manager.location(forGlyphAt: glyph).x + rect.minX - used.minX
                 spots[character] = LyricsPlacement.Start(row: found.count, offset: offset)
             }

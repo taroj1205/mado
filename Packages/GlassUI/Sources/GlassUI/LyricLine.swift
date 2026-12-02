@@ -10,7 +10,6 @@ final class LyricLine: NSView {
     private let wipe = WipeLines()
     private let lines: Int
     private var text = ""
-    private var placement = LyricsPlacement.even
 
     override var intrinsicContentSize: NSSize {
         base.intrinsicContentSize
@@ -93,14 +92,13 @@ final class LyricLine: NSView {
             CATransaction.quietly { fitWipe() }
             rise()
         }
-        wipe.run(lyric.sweep.placed(by: placement), playing: playing, restart: changed)
+        wipe.run(lyric.sweep, playing: playing, restart: changed)
     }
 
     private func fitWipe() {
         let wrap = LyricsWrap(text, font: font, width: bounds.width, lines: lines)
         let rects = wipeRects(of: wrap)
-        placement = wrap.placement(widths: rects.map(\.width))
-        wipe.fit(rects)
+        wipe.fit(rects, placement: wrap.placement(widths: rects.map(\.width)))
     }
 
     private func wipeRects(of wrap: LyricsWrap) -> [CGRect] {
