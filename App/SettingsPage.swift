@@ -151,7 +151,7 @@ struct SettingsPage {
         Self("Shortcuts", "command"),
         Self("Permissions", "lock.shield"),
         Self("Advanced", "gearshape.2") { _ in developer },
-        Self("About", "person.crop.circle"),
+        Self("About", "person.crop.circle") { _ in about },
     ]
 
     private static var developer: [SettingsSection] {
