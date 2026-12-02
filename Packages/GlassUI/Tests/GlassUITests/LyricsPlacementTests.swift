@@ -37,8 +37,9 @@ import Testing
         let shown = width("a much")
         let placement = LyricsWrap(text, font: font, width: shown, lines: 1)
             .placement(widths: [shown])
-        #expect(placement.place(0.9) <= 1)
-        #expect(placement.place(0.9) >= placement.place(0.5))
+        #expect(placement.place(0.1) < placement.place(0.5))
+        #expect(placement.place(0.5) == placement.place(0.9))
+        #expect(placement.place(0.9) < 1)
         #expect(placement.place(1) == 1)
     }
 
