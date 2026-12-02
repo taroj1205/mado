@@ -56,9 +56,7 @@ final class LyricsPaneLines: NSView {
     private(set) var rows: [Row] = []
     let now = NSAccessibilityElement()
     private let fill = CATextLayer()
-    private let wipe = WipeMask()
-    private var placement = LyricsPlacement.even
-    private var replaced = false
+    private let wipe = WipeLines()
     private let fade = CAGradientLayer()
     private var settled = false
 
@@ -221,6 +219,7 @@ final class LyricsPaneLines: NSView {
     }
 
     private func attachFill() {
+        wipe.forget()
         CATransaction.quietly {
             fill.removeFromSuperlayer()
             guard let current, let text = rows[current].text else { return }
@@ -234,13 +233,13 @@ final class LyricsPaneLines: NSView {
         let full = NSAttributedString(string: lines[current], attributes: [.font: Self.font])
             .size().width
         let width = min(full, text.frame.width)
-        let next = LyricsWrap(lines[current], font: Self.font, width: text.frame.width, lines: 1)
-            .placement(widths: [width])
-        replaced = replaced || next != placement
-        placement = next
+        let wrap = LyricsWrap(lines[current], font: Self.font, width: text.frame.width, lines: 1)
+        let placement = wrap.placement(widths: [width])
         CATransaction.quietly {
             fill.frame = text.frame
-            wipe.fit(width: width, height: Self.textHeight)
+            wipe.frame = CGRect(origin: .zero, size: text.frame.size)
+            wipe.fit(
+                [CGRect(x: 0, y: 0, width: width, height: Self.textHeight)], placement: placement)
         }
     }
 
@@ -257,9 +256,7 @@ final class LyricsPaneLines: NSView {
             }
         }
         guard let current, rows[current].text != nil else { return }
-        let sweep = still ? WipeSweep.still : verse.sweep.placed(by: placement)
-        wipe.run(sweep, playing: runs, restart: restart || replaced)
-        replaced = false
+        wipe.run(still ? .still : verse.sweep, playing: runs, restart: restart)
     }
 
     private func paint() {
