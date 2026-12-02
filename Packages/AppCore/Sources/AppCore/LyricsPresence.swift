@@ -12,11 +12,7 @@ public struct LyricsPresence: Equatable, Sendable {
         pausedAt = nil
     }
 
-    public mutating func shows(timed: Bool, playing: Bool, at now: TimeInterval) -> Bool {
-        guard timed else {
-            pausedAt = playing ? nil : pausedAt ?? now
-            return false
-        }
+    public mutating func shows(playing: Bool, at now: TimeInterval) -> Bool {
         guard !playing else {
             pausedAt = nil
             return true

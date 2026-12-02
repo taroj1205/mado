@@ -64,7 +64,7 @@ final class LyricsStage: NSObject {
         }
         let uptime = ProcessInfo.processInfo.systemUptime
         guard let verse = nowPlaying.track.map(feed.verse(of:)),
-            presence.shows(timed: verse.status == .synced, playing: verse.isPlaying, at: uptime)
+            presence.shows(playing: verse.isPlaying, at: uptime)
         else {
             hide()
             return
