@@ -49,6 +49,16 @@ The script builds Release, quits every running Mado (Debug builds included), rep
 
 Some features need macOS permissions: Accessibility and Input Monitoring for hotkeys and keyboard tweaks, Screen Recording for screen capture, Microphone for dictation, and Calendars and Location for the calendar and weather widgets.
 
+To put Mado on another Mac, make a disk image:
+
+    scripts/release.sh
+
+It builds Release for Apple Silicon and Intel, signs it with your `Mado Development` certificate and writes `build/Mado-<version>.dmg`. The app isn't notarized, so the first time it opens, macOS says "Mado" Not Opened. On that Mac, drag Mado to Applications and run this once:
+
+    xattr -dr com.apple.quarantine /Applications/Mado.app
+
+Sign every build you hand out with the same certificate. macOS ties the permissions above to it, so a build signed with another one asks for them again.
+
 ## Development
 
     xcodegen generate
