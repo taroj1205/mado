@@ -24,7 +24,7 @@ final class LyricsColumn: NSView {
     let look: Look
     private var rows: [CATextLayer] = []
     private let fill = CATextLayer()
-    private let wipe = WipeMask()
+    private let wipe = WipeLines()
     private let fade = CAGradientLayer()
     private var lines: [String] = []
     private var current: Int?
@@ -44,6 +44,10 @@ final class LyricsColumn: NSView {
 
     private var textHeight: CGFloat {
         look.size * Self.lineHeight
+    }
+
+    private var font: NSFont {
+        NSFont.systemFont(ofSize: look.size, weight: .semibold)
     }
 
     init(look: Look) {
@@ -73,6 +77,9 @@ final class LyricsColumn: NSView {
         CATransaction.quietly {
             fade.frame = bounds
             place(animated: false)
+            if let current, lines.indices.contains(current) {
+                fitWipe(to: current)
+            }
         }
     }
 
@@ -119,7 +126,7 @@ final class LyricsColumn: NSView {
     }
 
     private func style(_ text: CATextLayer) {
-        text.font = NSFont.systemFont(ofSize: look.size, weight: .semibold)
+        text.font = font
         text.fontSize = look.size
         text.alignmentMode = .left
         text.truncationMode = .end
@@ -162,12 +169,20 @@ final class LyricsColumn: NSView {
             fill.position = CGPoint(x: 0, y: start.y)
             fill.transform = CATransform3DMakeScale(start.scale, start.scale, 1)
             fill.opacity = 0
-            wipe.fit(width: textWidth(of: lines[index]), height: textHeight)
+            wipe.forget()
+            fitWipe(to: index)
         }
     }
 
+    private func fitWipe(to index: Int) {
+        let width = textWidth(of: lines[index])
+        let placement = LyricsWrap(lines[index], font: font, width: bounds.width, lines: 1)
+            .placement(widths: [width])
+        wipe.frame = CGRect(x: 0, y: 0, width: bounds.width, height: textHeight)
+        wipe.fit([CGRect(x: 0, y: 0, width: width, height: textHeight)], placement: placement)
+    }
+
     private func textWidth(of text: String) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: look.size, weight: .semibold)
         let width = NSAttributedString(string: text, attributes: [.font: font]).size().width
         return min(width, bounds.width)
     }

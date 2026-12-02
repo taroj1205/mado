@@ -25,7 +25,7 @@ struct WipeLinesTests {
         let rows = widths.enumerated().map { row in
             CGRect(x: 0, y: CGFloat(row.offset) * 24, width: row.element, height: 24)
         }
-        wipes.fit(rows)
+        wipes.fit(rows, placement: .even)
     }
 
     @Test func oneLineSweepsTheWholeRemainingTimeLikeAPlainWipe() throws {

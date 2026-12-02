@@ -10,8 +10,8 @@ struct LyricsPaceCurve: Equatable, Sendable {
 
     init(_ beats: [LyricsPace.Beat]) {
         let spoken = beats.reduce(0) { $0 + $1.morae }
-        let drawn = beats.reduce(0) { $0 + $1.width }
-        guard spoken > 0, drawn > 0 else {
+        let letters = beats.reduce(0) { $0 + $1.length }
+        guard spoken > 0, letters > 0 else {
             knots = Self.straight
             return
         }
@@ -19,28 +19,31 @@ struct LyricsPaceCurve: Equatable, Sendable {
         var reach = 0.0
         let running = beats.dropLast().map { beat in
             time += beat.morae / spoken
-            reach += beat.width / drawn
+            reach += beat.length / letters
             return Knot(time: time, reach: reach)
         }
         knots = [Knot(time: 0, reach: 0)] + running + [Knot(time: 1, reach: 1)]
     }
 
     init(_ words: [Lyrics.Word], from start: Double, over length: Double) {
-        let widths = words.map { LyricsPace.width(of: $0.text) }
-        let drawn = widths.reduce(0, +)
-        guard drawn > 0, length > 0 else {
+        let letters = words.reduce(0) { $0 + LyricsPace.length(of: $1.text) }
+        guard letters > 0, length > 0 else {
             knots = Self.straight
             return
         }
         let share = { (seconds: Double) in min(max((seconds - start) / length, 0), 1) }
         var time = 0.0
         var reach = 0.0
-        let sung = zip(words, widths).flatMap { word, width in
+        let sung = words.flatMap { word in
+            let text = word.text
+            let end = text.lastIndex { !$0.isWhitespace }.map(text.index(after:)) ?? text.startIndex
             time = max(time, share(word.time))
             let begins = Knot(time: time, reach: reach)
             time = max(time, share(word.end))
-            reach += width / drawn
-            return [begins, Knot(time: time, reach: reach)]
+            reach += LyricsPace.length(of: text[..<end]) / letters
+            let ends = Knot(time: time, reach: reach)
+            reach += LyricsPace.length(of: text[end...]) / letters
+            return [begins, ends]
         }
         knots = [Knot(time: 0, reach: 0)] + sung + [Knot(time: 1, reach: 1)]
     }

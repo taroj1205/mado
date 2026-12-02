@@ -51,16 +51,39 @@ import Testing
         #expect(end.remaining == 0)
     }
 
-    @Test func plainKanaAdvanceAtTheSameSpeedAsTheirWidth() {
+    @Test func plainKanaAdvanceOneLetterAtATime() {
         let curve = LyricsPaceCurve(LyricsPace.beats(of: "あいうえおかきく"))
         #expect(abs(curve.reach(at: 0.5) - 0.5) < 1e-9)
         #expect(curve.reach(at: 1) == 1)
     }
 
-    @Test func aKanjiWithALongReadingTakesLongerThanItsWidth() {
+    @Test func aKanjiWithALongReadingTakesLongerThanItsOneLetter() {
         let curve = LyricsPaceCurve(LyricsPace.beats(of: "沈む"))
         #expect(abs(curve.reach(at: 1.0 / 3) - 0.25) < 1e-9)
         #expect(abs(curve.reach(at: 2.0 / 3) - 0.5) < 1e-9)
+    }
+
+    @Test func reachCountsTheTextUnitsTheViewsLayOut() {
+        let words = [
+            Lyrics.Word(text: "君", time: 0, duration: 1),
+            Lyrics.Word(text: "😀", time: 1, duration: 1),
+            Lyrics.Word(text: "a", time: 2, duration: 1),
+        ]
+        let curve = LyricsPaceCurve(words, from: 0, over: 3)
+        #expect(curve.reach(at: 1.0 / 3) == 0.25)
+        #expect(curve.reach(at: 2.0 / 3) == 0.75)
+    }
+
+    @Test func aWordFillsToItsLastLetterAndLeavesTheSpaceForTheGap() {
+        let words = [
+            Lyrics.Word(text: "Low ", time: 0, duration: 1),
+            Lyrics.Word(text: "tide", time: 2, duration: 2),
+        ]
+        let curve = LyricsPaceCurve(words, from: 0, over: 4)
+        #expect(curve.reach(at: 0.25) == 3.0 / 8)
+        #expect(curve.reach(at: 0.5) == 0.5)
+        #expect(curve.reach(at: 0.75) == 0.75)
+        #expect(curve.reach(at: 1) == 1)
     }
 
     @Test func punctuationIsPassedWithoutTakingTime() {

@@ -23,19 +23,6 @@ final class LyricLine: NSView {
         base.font ?? .systemFont(ofSize: Self.size)
     }
 
-    private var wipeRects: [CGRect] {
-        guard lines > 1 else {
-            return [CGRect(x: 0, y: 0, width: textWidth, height: bounds.height)]
-        }
-        let wrap = LyricsWrap(text, font: font, width: bounds.width, lines: lines)
-        let flipped = fill.layer?.isGeometryFlipped ?? false
-        return wrap.rects.map { line in
-            CGRect(
-                x: line.minX, y: flipped ? line.minY : bounds.height - line.maxY,
-                width: ceil(line.width) + 1, height: line.height)
-        }
-    }
-
     convenience init() {
         self.init(size: Self.size, weight: .medium, lines: 1)
     }
@@ -84,7 +71,7 @@ final class LyricLine: NSView {
         super.layout()
         CATransaction.quietly {
             wipe.frame = bounds
-            wipe.fit(wipeRects)
+            fitWipe()
         }
     }
 
@@ -102,10 +89,28 @@ final class LyricLine: NSView {
             wipe.forget()
             invalidateIntrinsicContentSize()
             layoutSubtreeIfNeeded()
-            CATransaction.quietly { wipe.fit(wipeRects) }
+            CATransaction.quietly { fitWipe() }
             rise()
         }
         wipe.run(lyric.sweep, playing: playing, restart: changed)
+    }
+
+    private func fitWipe() {
+        let wrap = LyricsWrap(text, font: font, width: bounds.width, lines: lines)
+        let rects = wipeRects(of: wrap)
+        wipe.fit(rects, placement: wrap.placement(widths: rects.map(\.width)))
+    }
+
+    private func wipeRects(of wrap: LyricsWrap) -> [CGRect] {
+        guard lines > 1 else {
+            return [CGRect(x: 0, y: 0, width: textWidth, height: bounds.height)]
+        }
+        let flipped = fill.layer?.isGeometryFlipped ?? false
+        return wrap.rects.map { line in
+            CGRect(
+                x: line.minX, y: flipped ? line.minY : bounds.height - line.maxY,
+                width: ceil(line.width) + 1, height: line.height)
+        }
     }
 
     private func set(_ text: String) {

@@ -12,6 +12,7 @@ final class WipeLines: CALayer {
 
     private(set) var strips: [WipeMask] = []
     private var rects: [CGRect] = []
+    private var placement = LyricsPlacement.even
     private var running: Running?
 
     private static func share(_ reach: Double, of width: Double, after before: Double) -> Double {
@@ -40,9 +41,10 @@ final class WipeLines: CALayer {
             })
     }
 
-    func fit(_ next: [CGRect]) {
-        guard next != rects else { return }
+    func fit(_ next: [CGRect], placement: LyricsPlacement) {
+        guard next != rects || placement != self.placement else { return }
         rects = next
+        self.placement = placement
         while strips.count < next.count {
             let strip = WipeMask()
             strips.append(strip)
@@ -63,8 +65,9 @@ final class WipeLines: CALayer {
         running = nil
     }
 
-    func run(_ sweep: WipeSweep, playing: Bool, restart: Bool) {
-        running = Running(sweep: sweep, playing: playing, began: .now)
+    func run(_ unplaced: WipeSweep, playing: Bool, restart: Bool) {
+        running = Running(sweep: unplaced, playing: playing, began: .now)
+        let sweep = unplaced.placed(by: placement)
         let total = rects.reduce(0.0) { $0 + Double($1.width) }
         guard total > 0 else { return }
         let reach = sweep.start * total
