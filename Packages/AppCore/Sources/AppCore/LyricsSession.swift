@@ -14,7 +14,7 @@ public final class LyricsSession {
     }
 
     private static let retryAfter: TimeInterval = 60
-    private static let lead: TimeInterval = 0.3
+    private static let lineLead: TimeInterval = 0.3
 
     public var onChange: (() -> Void)?
     public private(set) var state = State.idle {
@@ -80,13 +80,17 @@ public final class LyricsSession {
     }
 
     public func moment(at now: TimeInterval) -> Lyrics.Moment? {
-        lyrics?.moment(at: clock.position(at: now) + Self.lead, duration: duration)
+        lyrics?.moment(at: shown(at: now), duration: duration)
     }
 
     func untilNextLine(at now: TimeInterval) -> TimeInterval? {
         guard clock.isPlaying else { return nil }
-        let shown = clock.position(at: now) + Self.lead
+        let shown = shown(at: now)
         return lyrics?.nextLineStart(after: shown).map { $0 - shown }
+    }
+
+    private func shown(at now: TimeInterval) -> TimeInterval {
+        clock.position(at: now) + (lyrics?.source == .lrclib ? Self.lineLead : 0)
     }
 
     public func start(ofLine line: Int) -> TimeInterval? {

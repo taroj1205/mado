@@ -56,6 +56,28 @@ import Testing
         #expect(session.moment(at: 100.25)?.index == 0)
     }
 
+    @Test func wordTimedLyricsFollowThePlaybackTimeWithoutALead() async throws {
+        let sung = Lyrics(
+            sung: [
+                .init(
+                    time: 10, text: "Low tide",
+                    words: [
+                        .init(text: "Low ", time: 10, duration: 0.5),
+                        .init(text: "tide", time: 11, duration: 1),
+                    ]),
+                .init(time: 20, text: "B", words: [.init(text: "B", time: 20, duration: 1)]),
+            ], source: .kuGou)
+        let timed = LyricsSession(
+            lookup: LyricsLookup(load: server.answer, wordTimed: [{ _ in sung }]))
+        timed.update(song, position: 9.5, enabled: true, at: 100)
+        await timed.pending?.value
+        #expect(timed.lyrics == sung)
+        #expect(timed.moment(at: 100)?.index == nil)
+        #expect(timed.moment(at: 100.75) == sung.moment(at: 10.25, duration: 200))
+        let wait = try #require(timed.untilNextLine(at: 100))
+        #expect(wait == 0.5)
+    }
+
     @Test func theWaitForTheNextLineCountsFromWhereLinesShow() async throws {
         session.update(song, position: 12, enabled: true, at: 100)
         await settle()
