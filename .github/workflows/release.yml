@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  SPARKLE_VERSION: 2.10.1
+  SPARKLE_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
+
+jobs:
+  release-please:
+    name: Release PR
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+  publish:
+    name: Publish
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Import the signing certificate
+        env:
+          P12: ${{ secrets.MADO_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MADO_SIGNING_P12_PASSWORD }}
+        run: |
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security find-identity -p codesigning "$keychain" | grep -q '"Mado Development"'
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the disk image
+        id: build
+        run: |
+          dmg=$(scripts/release.sh | tail -n 1)
+          plist=build/release/Build/Products/Release/Mado.app/Contents/Info.plist
+          {
+            echo "dmg=$dmg"
+            echo "build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$plist")"
+            echo "feed=$(/usr/libexec/PlistBuddy -c 'Print SUFeedURL' "$plist")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Attach the disk image to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DMG: ${{ steps.build.outputs.dmg }}
+        run: gh release upload "$TAG" "$DMG" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Download Sparkle's tools
+        run: |
+          archive=$RUNNER_TEMP/sparkle.tar.xz
+          curl -fsSL -o "$archive" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $archive" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/sparkle"
+          tar -xf "$archive" -C "$RUNNER_TEMP/sparkle"
+
+      - name: Add the release to the appcast
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DMG: ${{ steps.build.outputs.dmg }}
+          BUILD: ${{ steps.build.outputs.build }}
+          FEED_URL: ${{ steps.build.outputs.feed }}
+          ED_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          updates=$RUNNER_TEMP/updates
+          mkdir "$updates" site
+          status=$(curl -sSL -o "$updates/appcast.xml" -w '%{http_code}' "$FEED_URL")
+          case $status in
+            200) ;;
+            404) rm "$updates/appcast.xml" ;;
+            *) echo "::error::Fetching $FEED_URL returned $status"; exit 1 ;;
+          esac
+          name=$(basename "$DMG" .dmg)
+          cp "$DMG" "$updates/"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$updates/$name.md"
+          echo "$ED_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" --ed-key-file - \
+            --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/" \
+            --embed-release-notes --maximum-versions 0 "$updates"
+          signature=$(xmllint --xpath "string(//item[*[local-name()='version']='$BUILD']/enclosure/@*[local-name()='edSignature'])" "$updates/appcast.xml")
+          if [ -z "$signature" ]; then
+            echo "::error::The appcast item for build $BUILD has no EdDSA signature. Is SUPublicEDKey in project.yml?"
+            exit 1
+          fi
+          echo "$ED_KEY" | "$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file - --verify "$DMG" "$signature"
+          cp "$updates/appcast.xml" site/
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: Deploy the appcast
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}appcast.xml
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
