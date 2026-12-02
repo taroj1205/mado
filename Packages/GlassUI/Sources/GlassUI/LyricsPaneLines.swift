@@ -57,6 +57,7 @@ final class LyricsPaneLines: NSView {
     let now = NSAccessibilityElement()
     private let fill = CATextLayer()
     private let wipe = WipeMask()
+    private var placement = LyricsPlacement.even
     private let fade = CAGradientLayer()
     private var settled = false
 
@@ -229,11 +230,14 @@ final class LyricsPaneLines: NSView {
 
     private func fitFill() {
         guard let current, let text = rows[current].text else { return }
-        let width = NSAttributedString(string: lines[current], attributes: [.font: Self.font])
+        let full = NSAttributedString(string: lines[current], attributes: [.font: Self.font])
             .size().width
+        let width = min(full, text.frame.width)
+        placement = LyricsWrap(lines[current], font: Self.font, width: text.frame.width, lines: 1)
+            .placement(widths: [width])
         CATransaction.quietly {
             fill.frame = text.frame
-            wipe.fit(width: min(width, text.frame.width), height: Self.textHeight)
+            wipe.fit(width: width, height: Self.textHeight)
         }
     }
 
@@ -250,7 +254,8 @@ final class LyricsPaneLines: NSView {
             }
         }
         guard let current, rows[current].text != nil else { return }
-        wipe.run(still ? .still : verse.sweep, playing: runs, restart: restart)
+        let sweep = still ? WipeSweep.still : verse.sweep.placed(by: placement)
+        wipe.run(sweep, playing: runs, restart: restart)
     }
 
     private func paint() {

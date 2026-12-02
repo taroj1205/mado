@@ -2,24 +2,16 @@ import Foundation
 
 enum LyricsPace {
     struct Beat: Equatable {
-        let width: Double
+        let length: Double
         let morae: Double
     }
 
-    private static let wide = 1.0
-    private static let narrow = 0.55
-    private static let gap = 0.3
     private static let japaneseStart: Unicode.Scalar = "\u{3040}"
     private static let hiragana: ClosedRange<Unicode.Scalar> = "ぁ"..."ゖ"
     private static let katakana: ClosedRange<Unicode.Scalar> = "ァ"..."ヺ"
     private static let prolonged: Unicode.Scalar = "ー"
     private static let smallKana = Set("ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ".unicodeScalars)
     private static let vowels = Set("aeiouyAEIOUY".unicodeScalars)
-    private static let wideRanges: [ClosedRange<Unicode.Scalar>] = [
-        "\u{1100}"..."\u{115F}", "\u{2E80}"..."\u{A4CF}", "\u{AC00}"..."\u{D7A3}",
-        "\u{F900}"..."\u{FAFF}", "\u{FE30}"..."\u{FE6F}", "\u{FF00}"..."\u{FF60}",
-        "\u{FFE0}"..."\u{FFE6}", "\u{1F000}"..."\u{1FAFF}",
-    ]
 
     static func morae(in text: String) -> Int {
         morae(of: beats(of: text))
@@ -29,19 +21,19 @@ enum LyricsPace {
         Int(beats.reduce(0) { $0 + $1.morae }.rounded())
     }
 
-    static func width(of text: some StringProtocol) -> Double {
-        text.reduce(0) { $0 + width(of: $1) }
+    static func length(of text: some StringProtocol) -> Double {
+        Double(text.utf16.count)
     }
 
     static func beats(of text: String) -> [Beat] {
         var result: [Beat] = []
         var cursor = text.startIndex
         for word in words(in: text) {
-            result += text[cursor..<word.range.lowerBound].map { beat(width: $0, morae: 0) }
+            result += text[cursor..<word.range.lowerBound].map { beat($0, morae: 0) }
             result += beats(ofWord: text[word.range], reading: word.reading)
             cursor = word.range.upperBound
         }
-        result += text[cursor...].map { beat(width: $0, morae: 0) }
+        result += text[cursor...].map { beat($0, morae: 0) }
         return result
     }
 
@@ -75,24 +67,18 @@ enum LyricsPace {
         let letters = Array(word)
         guard let reading else {
             let each = Double(count(word)) / Double(max(letters.filter(isLetter).count, 1))
-            return letters.map { beat(width: $0, morae: isLetter($0) ? each : 0) }
+            return letters.map { beat($0, morae: isLetter($0) ? each : 0) }
         }
         let own = letters.map { count(String($0)) }
         let others = letters.filter { !isKana($0) }.count
         let spare = max(Double(count(reading) - own.reduce(0, +)), Double(others))
         return zip(letters, own).map { letter, kana in
-            beat(width: letter, morae: isKana(letter) ? Double(kana) : spare / Double(others))
+            beat(letter, morae: isKana(letter) ? Double(kana) : spare / Double(others))
         }
     }
 
-    private static func beat(width letter: Character, morae: Double) -> Beat {
-        Beat(width: width(of: letter), morae: morae)
-    }
-
-    private static func width(of letter: Character) -> Double {
-        guard let scalar = letter.unicodeScalars.first else { return 0 }
-        if letter.isWhitespace { return gap }
-        return wideRanges.contains { $0.contains(scalar) } ? wide : narrow
+    private static func beat(_ letter: Character, morae: Double) -> Beat {
+        Beat(length: Double(letter.utf16.count), morae: morae)
     }
 
     private static func isKana(_ letter: Character) -> Bool {

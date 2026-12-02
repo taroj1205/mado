@@ -28,6 +28,7 @@ final class LyricsColumn: NSView {
     private let fade = CAGradientLayer()
     private var lines: [String] = []
     private var current: Int?
+    private var placement = LyricsPlacement.even
     private var settled = false
 
     override var wantsUpdateLayer: Bool {
@@ -44,6 +45,10 @@ final class LyricsColumn: NSView {
 
     private var textHeight: CGFloat {
         look.size * Self.lineHeight
+    }
+
+    private var font: NSFont {
+        NSFont.systemFont(ofSize: look.size, weight: .semibold)
     }
 
     init(look: Look) {
@@ -111,7 +116,7 @@ final class LyricsColumn: NSView {
         place(animated: moved && settled && !changed && !reducesMotion)
         settled = true
         fill.isHidden = !(current.map(hasText) ?? false)
-        wipe.run(sweep, playing: playing, restart: moved)
+        wipe.run(sweep.placed(by: placement), playing: playing, restart: moved)
     }
 
     private func hasText(_ index: Int) -> Bool {
@@ -119,7 +124,7 @@ final class LyricsColumn: NSView {
     }
 
     private func style(_ text: CATextLayer) {
-        text.font = NSFont.systemFont(ofSize: look.size, weight: .semibold)
+        text.font = font
         text.fontSize = look.size
         text.alignmentMode = .left
         text.truncationMode = .end
@@ -162,12 +167,14 @@ final class LyricsColumn: NSView {
             fill.position = CGPoint(x: 0, y: start.y)
             fill.transform = CATransform3DMakeScale(start.scale, start.scale, 1)
             fill.opacity = 0
-            wipe.fit(width: textWidth(of: lines[index]), height: textHeight)
+            let width = textWidth(of: lines[index])
+            placement = LyricsWrap(lines[index], font: font, width: bounds.width, lines: 1)
+                .placement(widths: [width])
+            wipe.fit(width: width, height: textHeight)
         }
     }
 
     private func textWidth(of text: String) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: look.size, weight: .semibold)
         let width = NSAttributedString(string: text, attributes: [.font: font]).size().width
         return min(width, bounds.width)
     }
