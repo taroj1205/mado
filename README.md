@@ -78,13 +78,25 @@ To let a script drive that launcher while you keep typing in another app, also p
 
 Tests: `xcodebuild test -project Mado.xcodeproj -scheme Mado -destination 'platform=macOS'` runs the app and package tests in one build, which is what CI runs. A single package also runs with `swift test` from its directory.
 
-Branches and commits start with the goal ID, e.g. `M0-01-xcode-project`.
+Branches are named `<type>/<issue>-<summary>`, e.g. `feat/231-battery-widget`.
 
 Commit messages follow Conventional Commits with a required scope (`type(scope): summary`), enforced by `.githooks/commit-msg`. Enable it once per clone:
 
     git config core.hooksPath .githooks
 
+The scope is the area the change touches, such as `lyrics` or `launcher`, because `feat` and `fix` subjects become the release notes.
+
 Format with `swift format -i -r App Packages Tests`. The pre-commit hook runs `swift format lint --strict` and `swiftlint lint --strict`; CI runs the same, and every warning is an error.
+
+### Releases
+
+Every merge into `main` runs `.github/workflows/release.yml`, and [release-please](https://github.com/googleapis/release-please) keeps one open release PR. It raises `MARKETING_VERSION` in `project.yml` from the commits since the last release (`fix` bumps the patch, `feat` the minor version) and lists their `feat` and `fix` subjects in `CHANGELOG.md`. Merging that PR tags the release, attaches the disk image from `scripts/release.sh` to it and adds it to the update feed at `https://taroj1205.github.io/mado/appcast.xml`, with the changelog as its release notes.
+
+The workflow needs a GitHub App that can write contents, pull requests and issues on this repository, so CI runs on the release PR. Its client ID goes in the `RELEASE_APP_CLIENT_ID` variable and its private key in the `RELEASE_APP_PRIVATE_KEY` secret. It also needs three secrets:
+
+- `MADO_SIGNING_P12`: the `Mado Development` certificate and its private key, exported from Keychain Access as .p12 and base64 encoded
+- `MADO_SIGNING_P12_PASSWORD`: the password set on that export
+- `SPARKLE_ED_PRIVATE_KEY`: the key that signs updates, from `generate_keys --account mado -x <file>` in Sparkle's tools. Its public half is `SUPublicEDKey` in `project.yml`, and the workflow won't publish a release the feed can't sign. The login keychain that made the key keeps the only other copy, so losing both means no more updates
 
 ### Layout
 
