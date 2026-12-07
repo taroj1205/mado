@@ -90,7 +90,7 @@ Format with `swift format -i -r App Packages Tests`. The pre-commit hook runs `s
 
 ### Releases
 
-Every merge into `main` runs `.github/workflows/release.yml`, and [release-please](https://github.com/googleapis/release-please) keeps one open release PR. It raises `MARKETING_VERSION` in `project.yml` from the commits since the last release (`fix` bumps the patch, `feat` the minor version) and lists their `feat` and `fix` subjects in `CHANGELOG.md`. Merging that PR tags the release, attaches the disk image from `scripts/release.sh` to it and adds it to the update feed at `https://taroj1205.github.io/mado/appcast.xml`, with the changelog as its release notes.
+Every merge into `main` runs `.github/workflows/release.yml`, and [release-please](https://github.com/googleapis/release-please) keeps one open release PR. It raises `MARKETING_VERSION` in `project.yml` from the commits since the last release (`fix` bumps the patch, `feat` the minor version) and lists their `feat` and `fix` subjects in `CHANGELOG.md`. Merging that PR tags the release, attaches the disk image from `scripts/release.sh` to it and adds it to the update feed at `https://taroj1205.github.io/mado/appcast.xml`, with the changelog as its release notes. If a release has PRs from anyone other than the repository owner and bots, its notes end with a line thanking them by name.
 
 The workflow needs a GitHub App that can write contents, pull requests and issues on this repository, so CI runs on the release PR. Its client ID goes in the `RELEASE_APP_CLIENT_ID` variable and its private key in the `RELEASE_APP_PRIVATE_KEY` secret. It also needs three secrets:
 
