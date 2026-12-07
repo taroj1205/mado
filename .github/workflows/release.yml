@@ -6,6 +6,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -93,7 +97,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           names=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body |
-            perl -nE '$n{$1} = 1 while /by (@\S+) in /g;
+            perl -nE '$n{$1} = 1 if m{ by (@\S+) in https://\S+/pull/\d+$};
               END { say join ", ", grep { $_ ne "\@$ENV{OWNER}" && !/\[bot\]$/ } sort keys %n }')
           [ -n "$names" ] || exit 0
           line="Thanks $names!"
