@@ -6,6 +6,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -86,6 +90,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DMG: ${{ steps.build.outputs.dmg }}
         run: gh release upload "$TAG" "$DMG" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Thank contributors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          names=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body |
+            perl -nE '$n{$1} = 1 if m{ by (@\S+) in https://\S+/pull/\d+$};
+              END { say join ", ", grep { $_ ne "\@$ENV{OWNER}" && !/\[bot\]$/ } sort keys %n }')
+          [ -n "$names" ] || exit 0
+          line="Thanks $names!"
+          body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          if printf '%s\n' "$body" | grep -qxF "$line"; then exit 0; fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body
+
+          $line"
 
       - name: Download Sparkle's tools
         run: |
