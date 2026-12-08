@@ -3,6 +3,11 @@ import AppKit
 import SearchKit
 
 extension AppDelegate: NSMenuItemValidation {
+    private var statusIcon: NSImage {
+        StatusMenu.icon(
+            keysPaused: modules?.keysPaused == true, updateWaiting: updates.isWaiting)
+    }
+
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         statusItem?.isVisible = true
         settings?.refresh()
@@ -10,9 +15,17 @@ extension AppDelegate: NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard item.action == #selector(toggleKeysPaused) else { return true }
-        item.state = modules?.keysPaused == true ? .on : .off
-        return modules != nil
+        switch item.action {
+        case #selector(toggleKeysPaused):
+            item.state = modules?.keysPaused == true ? .on : .off
+            return modules != nil
+
+        case #selector(checkForUpdates):
+            return updates.canCheck
+
+        default:
+            return true
+        }
     }
 
     func makeStatusItem(settings: Selector) -> NSStatusItem {
@@ -21,10 +34,14 @@ extension AppDelegate: NSMenuItemValidation {
             self?.settingsWindow().open(.init(page: "Notes", tab: nil), entry: nil)
         }
         menuBar.timer.openLauncher = { [weak self] in self?.openTimerSearch() }
+        updates.onWaitingChange = { [weak self] in self?.refreshStatusIcon() }
         let item = StatusMenu.makeItem(
-            target: self, open: #selector(showLauncher), settings: settings,
-            pauseKeys: #selector(toggleKeysPaused), hide: #selector(hideStatusItem))
-        item.button?.image = StatusMenu.icon(keysPaused: modules?.keysPaused == true)
+            target: self,
+            actions: .init(
+                open: #selector(showLauncher), settings: settings,
+                update: #selector(checkForUpdates), pauseKeys: #selector(toggleKeysPaused),
+                hide: #selector(hideStatusItem)))
+        item.button?.image = statusIcon
         StatusItemHover.install(on: item.button)
         return item
     }
@@ -41,8 +58,17 @@ extension AppDelegate: NSMenuItemValidation {
         modules.setKeysPaused(!modules.keysPaused)
     }
 
+    @objc
+    func checkForUpdates() {
+        updates.check()
+    }
+
     func keysPausedChanged() {
-        statusItem?.button?.image = StatusMenu.icon(keysPaused: modules?.keysPaused == true)
+        refreshStatusIcon()
         editor.refreshHotKeys()
+    }
+
+    private func refreshStatusIcon() {
+        statusItem?.button?.image = statusIcon
     }
 }

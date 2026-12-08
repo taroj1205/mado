@@ -26,6 +26,9 @@ packages:
     path: Packages/ClipboardKit
   SpeechKit:
     path: Packages/SpeechKit
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 
 targets:
   Mado:
@@ -40,6 +43,7 @@ targets:
       - package: SearchKit
       - package: ClipboardKit
       - package: SpeechKit
+      - package: Sparkle
     info:
       path: App/Info.plist
       properties:
@@ -49,6 +53,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SUFeedURL: https://taroj1205.github.io/mado/appcast.xml
         SUPublicEDKey: qjFrOcbhb16kLNQ50McqE3lBWEke7qbEN2ANS/0L4yc=
+        SUEnableAutomaticChecks: true
+        SUAutomaticallyUpdate: true
         LSUIElement: true
         LSMinimumSystemVersion: "14.0"
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true

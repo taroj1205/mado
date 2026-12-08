@@ -13,6 +13,14 @@ extension AppDelegate {
                 ],
                 keywords: ["preferences", "options", "configure"]),
             Command(
+                id: "mado.updates", name: "Check for Updates", icon: "arrow.down.circle",
+                actions: [
+                    CommandAction(id: "check", title: "Check for Updates") { [weak self] in
+                        self?.updates.check()
+                    }
+                ],
+                keywords: ["update", "upgrade", "new version", "mado"]),
+            Command(
                 id: "widgets.edit", name: "Edit Widgets", icon: "square.grid.2x2",
                 actions: [
                     CommandAction(id: "edit", title: "Edit Widgets") { [weak self] in
