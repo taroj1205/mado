@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let calendarAgenda = CalendarAgenda()
     let menuBar = MenuBarItems()
     let notes = NoteBoard()
+    let updates = Updates()
     var enteredScope = Scope.calculator
     private lazy var registry = LauncherHotKeys.makeRegistry()
     lazy var hotKeys = LauncherHotKeys(

@@ -59,6 +59,8 @@ It builds Release for Apple Silicon and Intel, signs it with your `Mado Developm
 
 Sign every build you hand out with the same certificate. macOS ties the permissions above to it, so a build signed with another one asks for them again.
 
+After that, Mado checks for updates once a day. With Download and install in the background on, it downloads an update quietly and installs it the next time Mado quits. With it off, a dot appears on the menu bar icon instead, and Check for Updates… in its menu shows the update. Both switches are in Settings › About. Debug builds never update.
+
 ## Development
 
     xcodegen generate

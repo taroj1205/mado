@@ -30,6 +30,7 @@ struct SettingsPage {
         let statusItem: NSStatusItem?
         let menuBarAgenda: MenuBarAgendaItem
         let calendars: CalendarSettings
+        let updates: Updates
     }
 
     struct Tab {
@@ -151,7 +152,7 @@ struct SettingsPage {
         Self("Shortcuts", "command"),
         Self("Permissions", "lock.shield"),
         Self("Advanced", "gearshape.2") { _ in developer },
-        Self("About", "person.crop.circle") { _ in about },
+        Self("About", "person.crop.circle") { about($0.updates) },
     ]
 
     private static var developer: [SettingsSection] {

@@ -9,17 +9,6 @@ extension SettingsPage {
     private static let releaseNotes = "Release notes"
     private static let releasesURL = "https://github.com/taroj1205/mado/releases"
 
-    static var about: [SettingsSection] {
-        let links = NSMutableAttributedString(
-            attributedString: SettingsSection.footnote(releaseNotes))
-        links.addAttribute(
-            .link, value: releasesURL, range: NSRange(location: 0, length: links.length))
-        return [
-            SettingsSection(content: aboutHeader),
-            SettingsSection(nil, [], footer: links, accessory: nil),
-        ]
-    }
-
     private static var versionLine: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -51,5 +40,38 @@ extension SettingsPage {
             icon.heightAnchor.constraint(equalToConstant: aboutIconSize),
         ])
         return header
+    }
+
+    static func about(_ updates: Updates) -> [SettingsSection] {
+        let links = NSMutableAttributedString(
+            attributedString: SettingsSection.footnote(releaseNotes))
+        links.addAttribute(
+            .link, value: releasesURL, range: NSRange(location: 0, length: links.length))
+        return [
+            SettingsSection(content: aboutHeader),
+            updatesSection(updates),
+            SettingsSection(nil, [], footer: links, accessory: nil),
+        ]
+    }
+
+    private static func updatesSection(_ updates: Updates) -> SettingsSection {
+        let installs = SettingsSwitch(
+            read: { updates.installsAutomatically },
+            write: { updates.installsAutomatically = $0 })
+        let checks = SettingsSwitch(
+            read: { updates.checksAutomatically },
+            write: { checks in
+                updates.checksAutomatically = checks
+                installs.isEnabled = updates.canInstallAutomatically
+            })
+        installs.isEnabled = updates.canInstallAutomatically
+        var section = SettingsSection(
+            "Updates",
+            [
+                .init("Check for updates automatically", checks),
+                .init("Download and install in the background", installs),
+            ])
+        section.refresh = { installs.isEnabled = updates.canInstallAutomatically }
+        return section
     }
 }

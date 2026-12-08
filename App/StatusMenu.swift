@@ -2,6 +2,14 @@ import AppKit
 
 @MainActor
 enum StatusMenu {
+    struct Actions {
+        let open: Selector
+        let settings: Selector
+        let update: Selector
+        let pauseKeys: Selector
+        let hide: Selector
+    }
+
     private static let iconSize: CGFloat = 16
     private static let artboard: CGFloat = 18
     private static let edge: CGFloat = 2.75
@@ -11,28 +19,31 @@ enum StatusMenu {
     private static let gapWidth: CGFloat = 4
     private static let slashInset: CGFloat = 2.6
     private static let half: CGFloat = 0.5
+    private static let dotRadius: CGFloat = 3
+    private static let dotGap: CGFloat = 1.5
 
-    static func makeItem(
-        target: AnyObject, open: Selector, settings: Selector, pauseKeys: Selector, hide: Selector
-    ) -> NSStatusItem {
+    static func makeItem(target: AnyObject, actions: Actions) -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.autosaveName = "Mado"
         item.behavior = .removalAllowed
 
         let menu = NSMenu()
         let openItem = menu.addItem(
-            withTitle: "Open Mado", action: open, keyEquivalent: "")
+            withTitle: "Open Mado", action: actions.open, keyEquivalent: "")
         openItem.target = target
         let settingsItem = menu.addItem(
-            withTitle: "Settings…", action: settings, keyEquivalent: ",")
+            withTitle: "Settings…", action: actions.settings, keyEquivalent: ",")
         settingsItem.target = target
+        let updateItem = menu.addItem(
+            withTitle: "Check for Updates…", action: actions.update, keyEquivalent: "")
+        updateItem.target = target
         menu.addItem(.separator())
         let pauseItem = menu.addItem(
-            withTitle: "Pause Keyboard Features", action: pauseKeys, keyEquivalent: "")
+            withTitle: "Pause Keyboard Features", action: actions.pauseKeys, keyEquivalent: "")
         pauseItem.target = target
         menu.addItem(.separator())
         let hideItem = menu.addItem(
-            withTitle: "Hide Menu Bar Icon", action: hide, keyEquivalent: "")
+            withTitle: "Hide Menu Bar Icon", action: actions.hide, keyEquivalent: "")
         hideItem.target = target
         if #available(macOS 26, *) {
             hideItem.image = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: nil)
@@ -44,18 +55,27 @@ enum StatusMenu {
         return item
     }
 
-    static func icon(keysPaused: Bool) -> NSImage {
+    static func icon(keysPaused: Bool, updateWaiting: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: iconSize, height: iconSize), flipped: true) { _ in
             let scale = iconSize / artboard
             NSGraphicsContext.current?.cgContext.scaleBy(x: scale, y: scale)
             NSColor.black.set()
             drawPane()
             if keysPaused { drawSlash() }
+            if updateWaiting { drawDot() }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = keysPaused ? "Mado, keyboard features paused" : "Mado"
+        image.accessibilityDescription = description(
+            keysPaused: keysPaused, updateWaiting: updateWaiting)
         return image
+    }
+
+    private static func description(keysPaused: Bool, updateWaiting: Bool) -> String {
+        var parts = ["Mado"]
+        if keysPaused { parts.append("keyboard features paused") }
+        if updateWaiting { parts.append("update available") }
+        return parts.joined(separator: ", ")
     }
 
     private static func drawPane() {
@@ -90,6 +110,18 @@ enum StatusMenu {
         path.lineWidth = width
         path.lineCapStyle = .round
         return path
+    }
+
+    private static func drawDot() {
+        let center = NSPoint(x: artboard - dotRadius, y: dotRadius)
+        let dot = { (radius: CGFloat) in
+            NSBezierPath(
+                ovalIn: NSRect(origin: center, size: .zero).insetBy(dx: -radius, dy: -radius))
+        }
+        NSGraphicsContext.current?.compositingOperation = .clear
+        dot(dotRadius + dotGap).fill()
+        NSGraphicsContext.current?.compositingOperation = .sourceOver
+        dot(dotRadius).fill()
     }
 
     private static func drawSlash() {
