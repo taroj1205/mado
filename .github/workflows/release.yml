@@ -159,6 +159,11 @@ jobs:
         with:
           path: site
 
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+
   deploy:
     name: Deploy the appcast
     needs: publish
