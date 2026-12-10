@@ -75,24 +75,30 @@ import Testing
     }
 
     @Test func thePromptIsOneSentenceEndingInAPeriod() {
-        let prompt = SpeechWords(text: "Mado, Kanary").prompt(fitting: 100) { $0.count }
+        let prompt = SpeechWords(text: "Mado, Kanary").prompt(in: "en", fitting: 100) { $0.count }
         #expect(prompt == "Mado, Kanary.")
     }
 
+    @Test func japaneseSpeechGetsAJapaneseSentence() {
+        let words = SpeechWords(text: "PR, issue")
+        #expect(words.prompt(in: "ja", fitting: 100) { $0.count } == "PR、issue。")
+        #expect(words.prompt(in: "auto", fitting: 100) { $0.count } == "PR, issue.")
+    }
+
     @Test func noWordsMeansNoPrompt() {
-        #expect(SpeechWords().prompt(fitting: 100) { $0.count } == nil)
+        #expect(SpeechWords().prompt(in: "en", fitting: 100) { $0.count } == nil)
     }
 
     @Test func aLongListKeepsTheWordsWrittenFirst() {
         let words = SpeechWords(text: "Mado, Kanary, SwiftUI")
-        #expect(words.prompt(fitting: 14) { $0.count } == "Mado, Kanary.")
-        #expect(words.prompt(fitting: 5) { $0.count } == "Mado.")
+        #expect(words.prompt(in: "en", fitting: 14) { $0.count } == "Mado, Kanary.")
+        #expect(words.prompt(in: "en", fitting: 5) { $0.count } == "Mado.")
     }
 
     @Test func aHugeListIsTrimmedWithAFewTokenCounts() throws {
         let words = SpeechWords(text: (0..<5_000).map { "word\($0)" }.joined(separator: ", "))
         var calls = 0
-        let prompt = words.prompt(fitting: 100) { text in
+        let prompt = words.prompt(in: "en", fitting: 100) { text in
             calls += 1
             return text.count
         }
@@ -102,6 +108,6 @@ import Testing
     }
 
     @Test func nothingIsSentWhenEvenTheFirstWordIsTooLong() {
-        #expect(SpeechWords(text: "Mado").prompt(fitting: 4) { $0.count } == nil)
+        #expect(SpeechWords(text: "Mado").prompt(in: "en", fitting: 4) { $0.count } == nil)
     }
 }
