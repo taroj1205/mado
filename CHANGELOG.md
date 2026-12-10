@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/taroj1205/mado/compare/v0.3.0...v0.3.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **settings:** check for updates from the app menu and Settings › About ([#506](https://github.com/taroj1205/mado/issues/506)) ([2e18139](https://github.com/taroj1205/mado/commit/2e181395742f8dff70c874ae07d148d7fa11aadd)), closes [#505](https://github.com/taroj1205/mado/issues/505)
+
 ## [0.3.0](https://github.com/taroj1205/mado/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
