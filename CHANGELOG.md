@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/taroj1205/mado/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* **settings:** show which permissions each module needs in Settings › Permissions ([#500](https://github.com/taroj1205/mado/issues/500)) ([6066900](https://github.com/taroj1205/mado/commit/60669002d05aa3d3bf2a59a7651101f1503714c8))
+
+
+### Bug Fixes
+
+* **keyboard:** keep keyboard features on when Mado starts slowly ([#502](https://github.com/taroj1205/mado/issues/502)) ([562d3de](https://github.com/taroj1205/mado/commit/562d3dec850e93d8beac96451b5ba6da918064c1))
+
 ## [0.2.0](https://github.com/taroj1205/mado/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
