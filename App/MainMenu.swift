@@ -2,11 +2,11 @@ import AppKit
 
 @MainActor
 enum MainMenu {
-    static func make(target: AnyObject, settings: Selector) -> NSMenu {
+    static func make(target: AnyObject, settings: Selector, update: Selector) -> NSMenu {
         let app = NSMenu()
-        let settingsItem = app.addItem(
-            withTitle: "Settings…", action: settings, keyEquivalent: ",")
-        settingsItem.target = target
+        app.addItem(withTitle: "Settings…", action: settings, keyEquivalent: ",").target = target
+        app.addItem(withTitle: "Check for Updates…", action: update, keyEquivalent: "").target =
+            target
         app.addItem(.separator())
         app.addItem(
             withTitle: "Hide Mado", action: #selector(NSApplication.hide), keyEquivalent: "h")

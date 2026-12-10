@@ -8,6 +8,7 @@ extension SettingsPage {
     private static let aboutLineSpacing: CGFloat = 2
     private static let cardSpacing: CGFloat = 18
     private static let releaseNotes = "Release notes"
+    private static let checkNow = "Check Now"
     private static let releasesURL = "https://github.com/taroj1205/mado/releases"
 
     private static var versionLine: String {
@@ -71,11 +72,14 @@ extension SettingsPage {
                 installs.isEnabled = updates.canInstallAutomatically
             })
         installs.isEnabled = updates.canInstallAutomatically
+        let check = NSButton(title: checkNow, target: updates, action: #selector(Updates.check))
+        updates.bindEnabled(check)
         var section = SettingsSection(
             "Updates",
             [
                 .init("Check for updates automatically", checks),
                 .init("Download and install in the background", installs),
+                .init("Check for updates", check, icon: nil) { updates.lastCheckDetail },
             ])
         section.refresh = { installs.isEnabled = updates.canInstallAutomatically }
         return section
