@@ -26,7 +26,11 @@ import Testing
     @Test(.enabled(if: !NSScreen.screens.isEmpty, "Placing the HUD needs a screen"))
     func theOutlineCoversTheFrameAndTheHUDSitsCentredBelowIt() throws {
         let visible = try #require(NSScreen.screens.first).visibleFrame
-        let frame = CGRect(x: visible.midX - 200, y: visible.midY - 100, width: 400, height: 300)
+        // AppKit rounds window frames to whole points, and an odd-sized visible frame
+        // puts its centre on a half point.
+        let frame = CGRect(
+            x: (visible.midX - 200).rounded(), y: (visible.midY - 100).rounded(),
+            width: 400, height: 300)
         overlay.show(frame, status: .resize(frame.size))
         defer { overlay.hide() }
         #expect(overlay.outline.isVisible && overlay.hud.isVisible)
