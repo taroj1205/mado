@@ -27,6 +27,10 @@ public final class ModuleManager {
     private var states: States
     private var registered: [Registered] = []
 
+    public var descriptors: [ModuleDescriptor] {
+        registered.map(\.module.descriptor)
+    }
+
     public var activeResources: [ActiveResource] {
         registered.flatMap(\.context.active)
     }
@@ -107,11 +111,17 @@ public final class ModuleManager {
         keysPaused = paused
         eventTap.isPaused = paused
         listenTap.isPaused = paused
+        for item in registered {
+            item.context.keysPaused = paused
+        }
+        restartKeyFeatures()
+        onKeysPausedChange?()
+    }
+
+    public func restartKeyFeatures() {
         for index in registered.indices {
-            let context = registered[index].context
             let id = registered[index].module.descriptor.id
-            context.keysPaused = paused
-            guard context.hasKeyFeatures, isEnabled(id) else { continue }
+            guard registered[index].context.hasKeyFeatures, isEnabled(id) else { continue }
             stop(at: index)
             do {
                 try start(at: index)
@@ -120,7 +130,6 @@ public final class ModuleManager {
                     "\(id, privacy: .public) failed to restart: \(error, privacy: .public)")
             }
         }
-        onKeysPausedChange?()
     }
 
     public func value<Value: Decodable>(_ type: Value.Type, for key: String) throws -> Value? {

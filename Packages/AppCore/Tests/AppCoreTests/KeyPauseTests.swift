@@ -151,6 +151,27 @@ import Testing
         #expect(calculator.starts == 1)
     }
 
+    @Test func restartingKeyFeaturesInstallsThemAgainWithoutTouchingOtherModules() throws {
+        let manager = try Self.makeManager()
+        let keyboard = KeyModule(id: "keyboard", hasKeys: true, enabledByDefault: true)
+        let calculator = KeyModule(id: "calculator", hasKeys: false, enabledByDefault: true)
+        let dictation = KeyModule(id: "dictation", hasKeys: true, enabledByDefault: false)
+        try manager.register(keyboard)
+        try manager.register(calculator)
+        try manager.register(dictation)
+        try manager.startEnabledModules()
+        var changes = 0
+        manager.onKeysPausedChange = { changes += 1 }
+
+        manager.restartKeyFeatures()
+        #expect(keyboard.stops == 1)
+        #expect(keyboard.keyStarts == 2)
+        #expect(calculator.starts == 1)
+        #expect(dictation.starts == 0)
+        #expect(changes == 0)
+        #expect(!manager.keysPaused)
+    }
+
     @Test func aModuleTurnedOnOrAddedWhilePausedWaitsForTheResume() throws {
         let manager = try Self.makeManager()
         let dictation = KeyModule(id: "dictation", hasKeys: true, enabledByDefault: false)

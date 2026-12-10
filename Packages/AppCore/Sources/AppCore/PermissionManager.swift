@@ -6,11 +6,13 @@ public import Observation
 @Observable
 public final class PermissionManager {
     public static let managed: [Permission] = [
-        .accessibility, .inputMonitoring, .screenRecording, .microphone, .camera,
+        .accessibility, .inputMonitoring, .screenRecording, .microphone, .camera, .calendars,
+        .location,
     ]
 
     public private(set) var statuses: [Permission: PermissionStatus] = [:]
     public private(set) var isPolling = false
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let probe: any PermissionProbe
     @ObservationIgnored private let interval: Duration
@@ -41,7 +43,8 @@ public final class PermissionManager {
             case .screenRecording: "Privacy_ScreenCapture"
             }
         return URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
+            string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?"
+                + anchor)
             ?? URL(filePath: "/System/Applications/System Settings.app")
     }
 
@@ -50,12 +53,15 @@ public final class PermissionManager {
     }
 
     public func refresh() {
+        var changed = false
         for permission in Self.managed {
             let current = probe.status(for: permission)
             if statuses[permission] != current {
                 statuses[permission] = current
+                changed = true
             }
         }
+        if changed { onChange?() }
     }
 
     @discardableResult

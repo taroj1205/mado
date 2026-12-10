@@ -16,7 +16,8 @@ final class Snippets: NSObject, NSWindowDelegate, Module {
     private static let radius: CGFloat = 20
 
     let descriptor = ModuleDescriptor(
-        id: Snippets.moduleID, name: Snippets.title, enabledByDefault: true)
+        id: Snippets.moduleID, name: Snippets.title, enabledByDefault: true,
+        permissions: [.accessibility])
 
     private weak var modules: ModuleManager?
     private let editor = SnippetEditor()

@@ -1,4 +1,6 @@
 import AVFoundation
+import CoreLocation
+import EventKit
 import Foundation
 import Testing
 
@@ -41,12 +43,26 @@ import Testing
         #expect(manager.status(for: .screenRecording) == .denied)
     }
 
-    @Test func calendarsAreNotManaged() {
+    @Test func calendarsAndLocationAreManaged() {
         let probe = FakeProbe()
         probe.set(.calendars, .granted)
+        probe.set(.location, .notDetermined)
         let manager = makeManager(probe)
-        #expect(!PermissionManager.managed.contains(.calendars))
-        #expect(manager.statuses[.calendars] == nil)
+        #expect(manager.statuses[.calendars] == .granted)
+        #expect(manager.statuses[.location] == .notDetermined)
+    }
+
+    @Test func onChangeRunsOnlyWhenAStatusChanges() {
+        let probe = FakeProbe()
+        let manager = makeManager(probe)
+        var changes = 0
+        manager.onChange = { changes += 1 }
+        manager.refresh()
+        #expect(changes == 0)
+        probe.set(.accessibility, .granted)
+        manager.refresh()
+        manager.refresh()
+        #expect(changes == 1)
     }
 
     @Test func pollingRunsOnlyWhileWatched() async throws {
@@ -82,7 +98,7 @@ import Testing
         for permission in PermissionManager.managed {
             manager.openSettings(for: permission)
         }
-        let base = "x-apple.systempreferences:com.apple.preference.security?"
+        let base = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?"
         #expect(
             opened.urls.map(\.absoluteString) == [
                 base + "Privacy_Accessibility",
@@ -90,6 +106,8 @@ import Testing
                 base + "Privacy_ScreenCapture",
                 base + "Privacy_Microphone",
                 base + "Privacy_Camera",
+                base + "Privacy_Calendars",
+                base + "Privacy_LocationServices",
             ])
     }
 
@@ -110,15 +128,22 @@ import Testing
         #expect(SystemPermissionProbe.media(.restricted) == .denied)
     }
 
-    @Test func calendarsHaveNoSystemStatus() {
-        #expect(SystemPermissionProbe().status(for: .calendars) == .unsupported)
+    @Test func mapsCalendarStatus() {
+        #expect(SystemPermissionProbe.calendar(.fullAccess) == .granted)
+        #expect(SystemPermissionProbe.calendar(.notDetermined) == .notDetermined)
+        #expect(SystemPermissionProbe.calendar(.writeOnly) == .denied)
+        #expect(SystemPermissionProbe.calendar(.denied) == .denied)
+        #expect(SystemPermissionProbe.calendar(.restricted) == .denied)
     }
 
-    @Test func locationOpensLocationServices() {
-        #expect(SystemPermissionProbe().status(for: .location) == .unsupported)
+    @Test func mapsLocationStatusAndOpensLocationServices() {
+        #expect(SystemPermissionProbe.location(.authorizedAlways) == .granted)
+        #expect(SystemPermissionProbe.location(.notDetermined) == .notDetermined)
+        #expect(SystemPermissionProbe.location(.denied) == .denied)
+        #expect(SystemPermissionProbe.location(.restricted) == .denied)
         #expect(
             PermissionManager.settingsURL(for: .location).absoluteString
-                == "x-apple.systempreferences:com.apple.preference.security?"
+                == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?"
                 + "Privacy_LocationServices")
     }
 
