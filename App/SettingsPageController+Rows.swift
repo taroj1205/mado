@@ -8,6 +8,7 @@ extension SettingsPageController {
     private static let iconMargin: CGFloat = 18
     private static let iconGap: CGFloat = 10
     private static let detailSpacing: CGFloat = 2
+    private static let rowMargin: CGFloat = 4
 
     static func box(_ views: [NSView]) -> NSView {
         let rows = NSStackView()
@@ -55,14 +56,14 @@ extension SettingsPageController {
         let label = NSTextField(labelWithString: row.label)
         var title: NSView = label
         if let detail = row.detail {
-            let detailLabel = NSTextField(labelWithString: detail())
-            detailLabel.font = .systemFont(ofSize: Self.captionSize)
-            detailLabel.textColor = .secondaryLabelColor
+            let detailLabel = WrappingLabel(
+                detail(), size: Self.captionSize, color: .secondaryLabelColor)
             details.append((detailLabel, detail))
             let lines = NSStackView(views: [label, detailLabel])
             lines.orientation = .vertical
             lines.alignment = .leading
             lines.spacing = Self.detailSpacing
+            detailLabel.widthAnchor.constraint(equalTo: lines.widthAnchor).isActive = true
             title = lines
         }
         title.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -76,7 +77,8 @@ extension SettingsPageController {
         view.addArrangedSubview(row.control)
         view.distribution = .fill
         view.edgeInsets = NSEdgeInsets(
-            top: 0, left: Self.rowPadding, bottom: 0, right: Self.rowPadding)
+            top: Self.rowMargin, left: Self.rowPadding, bottom: Self.rowMargin,
+            right: Self.rowPadding)
         if let icon = row.icon {
             view.insertArrangedSubview(icon, at: 0)
             view.setCustomSpacing(Self.iconGap, after: icon)
