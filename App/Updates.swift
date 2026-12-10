@@ -6,6 +6,14 @@ import Sparkle
 @MainActor
 final class Updates: NSObject, SPUUserDriver {
     private static let failedTitle = "Couldn't update Mado"
+    private static let checkedDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        formatter.formattingContext = .middleOfSentence
+        return formatter
+    }()
 
     var onWaitingChange: (() -> Void)?
     var onShow: (() -> Void)?
@@ -34,6 +42,11 @@ final class Updates: NSObject, SPUUserDriver {
 
     var canCheck: Bool {
         updater?.canCheckForUpdates == true
+    }
+
+    var lastCheckDetail: String {
+        guard let date = updater?.lastUpdateCheckDate else { return "Not checked yet" }
+        return "Last checked \(Self.checkedDate.string(from: date))"
     }
 
     var checksAutomatically: Bool {
@@ -73,8 +86,15 @@ final class Updates: NSObject, SPUUserDriver {
         card.show(phase)
     }
 
+    @objc
     func check() {
         updater?.checkForUpdates()
+    }
+
+    func bindEnabled(_ control: NSControl) {
+        guard let updater else { return }
+        control.bind(
+            .enabled, to: updater, withKeyPath: #keyPath(SPUUpdater.canCheckForUpdates))
     }
 
     func install() {

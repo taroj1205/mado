@@ -82,7 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         usage = Usage.load(from: modules)
         history = CalculatorHistory.load(from: modules)
         CalendarSettings.apply(from: modules)
-        NSApp.mainMenu = MainMenu.make(target: self, settings: #selector(showSettings))
+        NSApp.mainMenu = MainMenu.make(
+            target: self, settings: #selector(showSettings), update: #selector(checkForUpdates))
         statusItem = makeStatusItem(settings: #selector(showSettings))
         launcher = makeLauncher()
         connectLyrics()

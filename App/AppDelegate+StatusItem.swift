@@ -36,7 +36,9 @@ extension AppDelegate: NSMenuItemValidation {
         menuBar.timer.openLauncher = { [weak self] in self?.openTimerSearch() }
         updates.onWaitingChange = { [weak self] in self?.refreshStatusIcon() }
         updates.onShow = { [weak self] in
-            self?.settingsWindow().open(.init(page: "About", tab: nil), entry: nil)
+            guard let window = self?.settingsWindow() else { return }
+            window.open(.init(page: "About", tab: nil), entry: nil)
+            window.refresh()
         }
         let item = StatusMenu.makeItem(
             target: self,
