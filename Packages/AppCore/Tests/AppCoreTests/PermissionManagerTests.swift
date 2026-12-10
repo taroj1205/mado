@@ -80,6 +80,22 @@ import Testing
         #expect(manager.status(for: .inputMonitoring) == .granted)
     }
 
+    @Test func watchingFromOnChangeDuringTheFirstRefreshStillStopsPolling() async throws {
+        let probe = FakeProbe()
+        probe.set(.accessibility, .granted)
+        let manager = makeManager(probe)
+        manager.onChange = { manager.beginWatching() }
+        probe.set(.accessibility, .denied)
+        manager.beginWatching()
+        manager.onChange = nil
+        manager.endWatching()
+        manager.endWatching()
+        #expect(!manager.isPolling)
+        probe.set(.screenRecording, .granted)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(manager.status(for: .screenRecording) == .denied)
+    }
+
     @Test func overlappingScreensShareOnePoll() {
         let manager = makeManager(FakeProbe())
         manager.beginWatching()

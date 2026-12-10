@@ -78,7 +78,6 @@ public final class PermissionManager {
     public func beginWatching() {
         watchers += 1
         guard task == nil else { return }
-        refresh()
         isPolling = true
         let delay = interval
         task = Task { [weak self] in
@@ -88,6 +87,7 @@ public final class PermissionManager {
                 self?.refresh()
             }
         }
+        refresh()
     }
 
     public func endWatching() {
