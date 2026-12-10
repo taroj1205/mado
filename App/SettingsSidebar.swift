@@ -220,7 +220,7 @@ final class SettingsSidebar: NSViewController {
     }
 
     func go(to target: Target) {
-        page = SettingsPage.all.firstIndex { $0.title == target.place.page } ?? page
+        select(page: SettingsPage.all.firstIndex { $0.title == target.place.page } ?? page)
         if let entry = target.entry {
             finder.visit(entry)
         }
