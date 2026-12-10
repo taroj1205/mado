@@ -2,7 +2,8 @@ import Foundation
 
 public struct SpeechWords: Codable, Equatable, Sendable {
     private static let separators: Set<Character> = [",", "，", "、", "\n"]
-    private static let joiner = ", "
+    private static let defaultMarks = (joiner: ", ", end: ".")
+    private static let languageMarks = ["ja": (joiner: "、", end: "。")]
     private static let halves = 2
 
     public private(set) var list: [String]
@@ -53,9 +54,12 @@ public struct SpeechWords: Codable, Equatable, Sendable {
         list = rest
     }
 
-    func prompt(fitting budget: Int, counting tokens: (String) -> Int) -> String? {
+    func prompt(
+        in language: String, fitting budget: Int, counting tokens: (String) -> Int
+    ) -> String? {
+        let marks = Self.languageMarks[language] ?? Self.defaultMarks
         func sentence(_ count: Int) -> String {
-            list.prefix(count).joined(separator: Self.joiner) + "."
+            list.prefix(count).joined(separator: marks.joiner) + marks.end
         }
         var fits = 0
         var tooMany = list.count + 1

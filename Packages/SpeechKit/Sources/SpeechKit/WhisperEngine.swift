@@ -54,11 +54,11 @@ final class WhisperEngine: Engine, @unchecked Sendable {
         return Int(abs(count))
     }
 
-    private func initialPrompt(for words: SpeechWords) -> String {
+    private func initialPrompt(for words: SpeechWords, in language: String) -> String {
         let budget =
             Int(unsafe whisper_n_text_ctx(pointer)) / Self.promptShareOfContext
             - Self.reservedForPreviousMarker
-        return words.prompt(fitting: budget, counting: tokenCount(of:)) ?? ""
+        return words.prompt(in: language, fitting: budget, counting: tokenCount(of:)) ?? ""
     }
 
     func transcribe(
@@ -83,7 +83,7 @@ final class WhisperEngine: Engine, @unchecked Sendable {
         }
         unsafe params.abort_callback_user_data = unsafe Unmanaged.passUnretained(abort).toOpaque()
         let spoken = language(of: samples, among: languages, threads: unsafe params.n_threads)
-        let prompt = initialPrompt(for: words)
+        let prompt = initialPrompt(for: words, in: spoken)
         unsafe params.carry_initial_prompt = !prompt.isEmpty
         let code = spoken.withCString { language in
             prompt.withCString { prompt in
