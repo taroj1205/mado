@@ -41,8 +41,6 @@ jobs:
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          # Parsed in the script: step env is evaluated even when `if` skips the
-          # step, and `pr` is empty when release-please leaves the PR unchanged.
           PR_JSON: ${{ steps.release.outputs.pr }}
           OWNER: ${{ github.repository_owner }}
         run: |
