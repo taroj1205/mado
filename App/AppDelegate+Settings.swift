@@ -31,7 +31,8 @@ extension AppDelegate {
             speechModels: speechModels,
             colourKeys: ColourPickerKeysPage(modules: modules), statusItem: statusItem,
             menuBarAgenda: menuBar.agenda, calendars: CalendarSettings(modules: modules),
-            updates: updates)
+            updates: updates,
+            permissionsPage: PermissionsPage(modules: modules, permissions: permissions))
     }
 
     func finder() -> SettingsFinder {

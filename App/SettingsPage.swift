@@ -31,6 +31,7 @@ struct SettingsPage {
         let menuBarAgenda: MenuBarAgendaItem
         let calendars: CalendarSettings
         let updates: Updates
+        let permissionsPage: PermissionsPage
     }
 
     struct Tab {
@@ -45,7 +46,8 @@ struct SettingsPage {
         },
         Self(
             "Widgets", "square.grid.2x2",
-            module: module(Widgets.moduleID, "Widgets", enabled: true)
+            module: module(
+                Widgets.moduleID, "Widgets", enabled: true, uses: [.calendars, .location])
         ) { context in
             [
                 SettingsSection(
@@ -78,7 +80,7 @@ struct SettingsPage {
         },
         Self(
             "Clipboard", "clipboard",
-            module: module("clipboard", "Clipboard history", enabled: true)
+            module: module("clipboard", "Clipboard history", enabled: true, uses: [.accessibility])
         ) { context in
             let hotkey = context.recorder.button(
                 for: ClipboardHistory.commandID, named: "Open history")
@@ -91,7 +93,8 @@ struct SettingsPage {
         },
         Self(
             "Windows", "rectangle.split.2x1",
-            module: module("windows", "Windows", enabled: true),
+            module: module(
+                "windows", "Windows", enabled: true, uses: [.accessibility, .screenRecording]),
             tabs: [
                 Tab(title: "Layouts") { context in
                     WindowLayouts.sections(recorder: context.recorder, modules: context.modules)
@@ -118,14 +121,18 @@ struct SettingsPage {
             ]),
         Self(
             "Keyboard", "keyboard",
-            module: module("keyboard", "Keyboard", enabled: true),
+            module: module("keyboard", "Keyboard", enabled: true, uses: [.accessibility]),
             tabs: [
                 Tab(title: "Modifier Keys") { $0.modifierKeys.sections },
                 Tab(title: "Input Sources") { $0.inputKeys.sections + [$0.inputDefaults.section] },
                 Tab(title: "Enter Guard") { $0.enterGuard.sections },
                 Tab(title: "Remaps") { $0.remaps.sections },
             ]),
-        Self("Voice", "mic", module: module("dictation", "Dictation", enabled: false)) { context in
+        Self(
+            "Voice", "mic",
+            module: module(
+                "dictation", "Dictation", enabled: false, uses: [.accessibility, .microphone])
+        ) { context in
             [
                 context.dictationLanguages.section,
                 context.dictationWords.section,
@@ -136,7 +143,10 @@ struct SettingsPage {
         },
         Self("AI", "sparkle", module: module("ai", "AI", enabled: false)),
         Self(
-            "Notes", "note.text", module: module(NotesModule.id, "Notes & calendar", enabled: true)
+            "Notes", "note.text",
+            module: module(
+                NotesModule.id, "Notes & calendar", enabled: true,
+                uses: [.accessibility, .calendars])
         ) { context in
             [
                 NotesSettings.section(context.recorder),
@@ -146,11 +156,13 @@ struct SettingsPage {
             ]
         },
         Self(
-            "Utilities", "bolt", module: module("utilities", "Utilities", enabled: true)
+            "Utilities", "bolt",
+            module: module(
+                "utilities", "Utilities", enabled: true, uses: [.screenRecording, .camera])
         ) { context in context.colourKeys.sections },
         Self("Extensions", "storefront"),
         Self("Shortcuts", "command"),
-        Self("Permissions", "lock.shield"),
+        Self("Permissions", "lock.shield") { $0.permissionsPage.sections },
         Self("Advanced", "gearshape.2") { _ in developer },
         Self("About", "person.crop.circle") { about($0.updates) },
     ]
@@ -240,7 +252,11 @@ struct SettingsPage {
         return popUp
     }
 
-    private static func module(_ id: String, _ name: String, enabled: Bool) -> ModuleDescriptor {
-        ModuleDescriptor(id: id, name: name, enabledByDefault: enabled, hasSettingsPage: true)
+    private static func module(
+        _ id: String, _ name: String, enabled: Bool, uses permissions: Set<Permission> = []
+    ) -> ModuleDescriptor {
+        ModuleDescriptor(
+            id: id, name: name, enabledByDefault: enabled, permissions: permissions,
+            hasSettingsPage: true)
     }
 }

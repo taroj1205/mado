@@ -21,6 +21,8 @@ final class SettingsPageController: NSViewController {
     private var switches: [SettingsSwitch] = []
     private var popUps: [SettingsPopUp] = []
     private var refreshers: [() -> Void] = []
+    private var visibilityWatchers: [(Bool) -> Void] = []
+    private var isVisible = false
     var details: [(label: NSTextField, text: () -> String)] = []
     private var moduleToggle: NSView?
     let spotlight = SettingsSpotlight()
@@ -83,6 +85,16 @@ final class SettingsPageController: NSViewController {
         refresh()
     }
 
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        setVisible(true)
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        setVisible(false)
+    }
+
     func refresh() {
         for toggle in switches {
             toggle.refresh()
@@ -124,6 +136,10 @@ final class SettingsPageController: NSViewController {
         switches = controls.compactMap { $0 as? SettingsSwitch }
         popUps = controls.compactMap { $0 as? SettingsPopUp }
         refreshers = sections.compactMap(\.refresh)
+        let wasVisible = isVisible
+        setVisible(false)
+        visibilityWatchers = sections.compactMap(\.onVisibleChange)
+        setVisible(wasVisible)
         details = []
         for view in stack.arrangedSubviews {
             view.removeFromSuperview()
@@ -141,6 +157,14 @@ final class SettingsPageController: NSViewController {
             stack.insertArrangedSubview(tabPicker(), at: page.module == nil ? 0 : 1)
         }
         spotlight.refresh()
+    }
+
+    private func setVisible(_ visible: Bool) {
+        guard visible != isVisible else { return }
+        isVisible = visible
+        for watcher in visibilityWatchers {
+            watcher(visible)
+        }
     }
 
     private func moduleRow(_ module: ModuleDescriptor) -> SettingsSection.Row {

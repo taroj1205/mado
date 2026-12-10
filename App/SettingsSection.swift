@@ -49,6 +49,7 @@ struct SettingsSection {
     let headerAccessory: NSView?
     let content: NSView?
     var refresh: (() -> Void)?
+    var onVisibleChange: ((Bool) -> Void)?
     var reorder: ((_ key: String, _ before: String?) -> Void)?
     private(set) var columns = 1
 

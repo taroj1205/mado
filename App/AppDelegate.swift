@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let menuBar = MenuBarItems()
     let notes = NoteBoard()
     let updates = Updates()
+    let permissions = PermissionManager()
     var enteredScope = Scope.calculator
     private lazy var registry = LauncherHotKeys.makeRegistry()
     lazy var hotKeys = LauncherHotKeys(
@@ -75,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         modules = makeModules()
+        connectPermissions()
         colourPicker.keys = { [weak self] in ColourPickerSettings.load(from: self?.modules).keys }
         HyperGlyph.isShown = RemapSettings.load(from: modules).showsHyperGlyph
         usage = Usage.load(from: modules)
