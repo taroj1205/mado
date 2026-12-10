@@ -43,6 +43,23 @@ struct EventTapTests {
         }
     }
 
+    @Test func aNewTapWaitsForTheRunLoopBeforeItHoldsEvents() async throws {
+        let tap = EventTap()
+        let first = try #require(tap.add(types: [Self.idle]) { _, _ in false })
+        defer { tap.remove(first) }
+        let port = try #require(tap.port)
+        #expect(!CGEvent.tapIsEnabled(tap: port))
+        await Self.mainQueue()
+        #expect(CGEvent.tapIsEnabled(tap: port))
+
+        let second = try #require(tap.add(types: [.flagsChanged]) { _, _ in false })
+        defer { tap.remove(second) }
+        let widened = try #require(tap.port)
+        #expect(!CGEvent.tapIsEnabled(tap: widened))
+        await Self.mainQueue()
+        #expect(CGEvent.tapIsEnabled(tap: widened))
+    }
+
     @Test func aTapTheUserTurnedOffIsReenabledRightAway() throws {
         let tap = EventTap()
         let id = try #require(tap.add(types: [.flagsChanged]) { _, _ in false })
