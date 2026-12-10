@@ -37,6 +37,14 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
+      - name: Assign the release PR to the owner
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+          OWNER: ${{ github.repository_owner }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" -f "assignees[]=$OWNER" --silent
+
   publish:
     name: Publish
     needs: release-please
