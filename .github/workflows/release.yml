@@ -41,9 +41,13 @@ jobs:
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+          # Parsed in the script: step env is evaluated even when `if` skips the
+          # step, and `pr` is empty when release-please leaves the PR unchanged.
+          PR_JSON: ${{ steps.release.outputs.pr }}
           OWNER: ${{ github.repository_owner }}
-        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" -f "assignees[]=$OWNER" --silent
+        run: |
+          pr=$(jq -r .number <<< "$PR_JSON")
+          gh api "repos/$GITHUB_REPOSITORY/issues/$pr/assignees" -f "assignees[]=$OWNER" --silent
 
   publish:
     name: Publish
