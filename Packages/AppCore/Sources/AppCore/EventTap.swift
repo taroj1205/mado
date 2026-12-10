@@ -121,12 +121,17 @@ final class EventTap {
         else {
             return false
         }
+        CGEvent.tapEnable(tap: created, enable: false)
         invalidate()
         let runLoopSource = CFMachPortCreateRunLoopSource(nil, created, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         port = created
         source = runLoopSource
         installedMask = mask
+        DispatchQueue.main.async { [weak self] in
+            guard let self, port === created, !isReleasing else { return }
+            CGEvent.tapEnable(tap: created, enable: true)
+        }
         return true
     }
 
