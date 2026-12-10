@@ -6,6 +6,7 @@ extension SettingsPage {
     private static let aboutVersionSize: CGFloat = 12
     private static let aboutSpacing: CGFloat = 14
     private static let aboutLineSpacing: CGFloat = 2
+    private static let cardSpacing: CGFloat = 18
     private static let releaseNotes = "Release notes"
     private static let releasesURL = "https://github.com/taroj1205/mado/releases"
 
@@ -47,8 +48,13 @@ extension SettingsPage {
             attributedString: SettingsSection.footnote(releaseNotes))
         links.addAttribute(
             .link, value: releasesURL, range: NSRange(location: 0, length: links.length))
+        let top = NSStackView(views: [aboutHeader, UpdateCard(updates)])
+        top.orientation = .vertical
+        top.alignment = .leading
+        top.spacing = cardSpacing
+        top.arrangedSubviews[1].widthAnchor.constraint(equalTo: top.widthAnchor).isActive = true
         return [
-            SettingsSection(content: aboutHeader),
+            SettingsSection(content: top),
             updatesSection(updates),
             SettingsSection(nil, [], footer: links, accessory: nil),
         ]
