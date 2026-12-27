@@ -61,4 +61,19 @@ import Testing
         #expect(step.key.accessibilityPerformPress())
         #expect(events == ["command space", "record", "record"])
     }
+
+    @Test func spaceChoosesTheFocusedCard() throws {
+        let step = HotKeyStepView()
+        var chosen = 0
+        step.onCommandSpace = { chosen += 1 }
+        let space = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                isARepeat: false, keyCode: UInt16(kVK_Space)))
+        #expect(step.commandSpace.acceptsFirstResponder)
+        #expect(step.commandSpace.canBecomeKeyView)
+        step.commandSpace.keyDown(with: space)
+        #expect(chosen == 1)
+    }
 }

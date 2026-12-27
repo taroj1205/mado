@@ -136,8 +136,22 @@ final class LauncherHotKeys {
             return
         }
         let value = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(pressed))
-        try LauncherSettings.setValue(value, for: Self.recordedField, in: modules)
-        try use(.recorded)
+        let added = registrations[pressed] == nil
+        if added, let registry {
+            registrations[pressed] = try registry.register(pressed) { [weak self] in
+                self?.fire(pressed)
+            }
+        }
+        do {
+            try LauncherSettings.setValues(
+                [Key.field: .string(Key.recorded.rawValue), Self.recordedField: value], in: modules)
+        } catch {
+            if added, let registration = registrations.removeValue(forKey: pressed) {
+                registry?.unregister(registration)
+            }
+            throw error
+        }
+        update()
     }
 
     func use(_ key: Key) throws {

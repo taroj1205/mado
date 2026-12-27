@@ -1,6 +1,7 @@
 import AppCore
 import AppKit
 import GlassUI
+import InputKit
 import os
 
 @MainActor
@@ -76,6 +77,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
             defer: true)
         made.titlebarAppearsTransparent = true
         made.titleVisibility = .hidden
+        made.autorecalculatesKeyViewLoop = true
         made.toolbar = NSToolbar()
         made.toolbarStyle = .unified
         made.title = "Welcome to Mado"
@@ -116,12 +118,11 @@ final class Onboarding: NSObject, NSWindowDelegate {
     }
 
     private func assign(_ shortcut: Shortcut) -> String? {
-        guard LauncherHotKeys.owns(shortcut, in: modules) || recorder.accepts(shortcut) else {
-            return Self.refused
-        }
         do {
             try hotKeys.record(shortcut)
             return nil
+        } catch is HotKeyError {
+            return Self.refused
         } catch {
             return error.localizedDescription
         }

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 final class ChoiceCard: NSView {
     private static let height: CGFloat = 60
@@ -29,6 +30,9 @@ final class ChoiceCard: NSView {
     var onPress: (() -> Void)?
 
     override var wantsUpdateLayer: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { true }
+    override var focusRingMaskBounds: NSRect { bounds }
 
     let check = CheckCircle()
 
@@ -109,6 +113,18 @@ final class ChoiceCard: NSView {
 
     override func mouseDown(with _: NSEvent) {
         onPress?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if Int(event.keyCode) == kVK_Space {
+            onPress?()
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds, xRadius: Self.radius, yRadius: Self.radius).fill()
     }
 
     override func accessibilityPerformPress() -> Bool {
