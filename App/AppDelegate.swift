@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     || self?.clipboardHistory.isRunning == true)
                 && (id != NoteBoard.commandID || self?.notes.isRunning == true)
         })
+    lazy var onboarding = Onboarding(modules: modules, hotKeys: hotKeys, editor: editor)
     #if DEBUG
         private var toggleSignal: (any DispatchSourceSignal)?
     #endif
@@ -96,8 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         files.use(FileSettings.load(from: modules).folders)
         files.start()
         rates.start(every: AnswerSettings.load(from: modules).refresh.seconds)
-        hotKeys.onChange = { [weak self] in self?.settings?.refresh() }
-        hotKeys.start()
+        let onboards = startHotKeys()
         editor.onHotKey = { [weak self] in self?.runHotKey(of: $0) }
         editor.onSave = { [weak self] in self?.saved($0, resettingRanking: $1) }
         editor.start()
@@ -111,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if NoFocus.isEnabled, let launcher { NoFocus.forwardKeys(to: launcher) }
         #endif
         signposter.endInterval("launch", launch)
-        if OpenOnLaunch.isEnabled(in: modules) { showLauncher() }
+        showFirstWindow(onboarding: onboards)
     }
 
     func applicationWillTerminate(_: Notification) {

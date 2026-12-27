@@ -116,6 +116,15 @@ import Testing
         #expect(second.isEnabled("clipboard"))
     }
 
+    @Test func onlyTheFirstStartWithoutSettingsIsANewInstall() throws {
+        let store = makeStore()
+        let first = try ModuleManager(store: store)
+        try first.setValue(true, for: "launcher")
+        #expect(first.isNewInstall)
+
+        #expect(try !ModuleManager(store: store).isNewInstall)
+    }
+
     @Test func aModuleTurnedOnIsEnabledAndKeepsWhatItSavesWhileStarting() throws {
         let store = makeStore()
         let manager = try ModuleManager(store: store)
