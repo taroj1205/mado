@@ -130,12 +130,16 @@ final class LauncherHotKeys {
     }
 
     func record(_ pressed: Shortcut) throws {
-        let spaces: [Key] = [.commandSpace, .optionSpace]
-        if let space = spaces.first(where: { shortcut(for: $0) == pressed }) {
-            try use(space)
+        if pressed == Self.commandSpace {
+            try use(.commandSpace)
             return
         }
-        let value = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(pressed))
+        let target: Key = pressed == Self.optionSpace ? .optionSpace : .recorded
+        var changes: [String: JSONValue] = [Key.field: .string(target.rawValue)]
+        if target == .recorded {
+            changes[Self.recordedField] = try JSONDecoder().decode(
+                JSONValue.self, from: JSONEncoder().encode(pressed))
+        }
         let added = registrations[pressed] == nil
         if added, let registry {
             registrations[pressed] = try registry.register(pressed) { [weak self] in
@@ -143,8 +147,7 @@ final class LauncherHotKeys {
             }
         }
         do {
-            try LauncherSettings.setValues(
-                [Key.field: .string(Key.recorded.rawValue), Self.recordedField: value], in: modules)
+            try LauncherSettings.setValues(changes, in: modules)
         } catch {
             if added, let registration = registrations.removeValue(forKey: pressed) {
                 registry?.unregister(registration)
