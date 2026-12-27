@@ -65,13 +65,6 @@ final class LauncherHotKeys {
         SystemShortcutConflicts.conflict(for: Self.commandSpace) == .spotlight
     }
 
-    private var wantedKeys: [Key] {
-        switch key {
-        case .commandSpace: commandSpaceReaches ? [.commandSpace] : [.commandSpace, .optionSpace]
-        case .optionSpace, .recorded: [key]
-        }
-    }
-
     init(modules: ModuleManager?, registry: HotKeyRegistry?, pressed: @escaping () -> Void) {
         self.modules = modules
         self.registry = registry
@@ -130,38 +123,71 @@ final class LauncherHotKeys {
     }
 
     func record(_ pressed: Shortcut) throws {
-        if pressed == Self.commandSpace {
-            try use(.commandSpace)
-            return
+        switch pressed {
+        case Self.commandSpace: try use(.commandSpace)
+        case Self.optionSpace: try use(.optionSpace)
+        default: try use(.recorded, recording: pressed)
         }
-        let target: Key = pressed == Self.optionSpace ? .optionSpace : .recorded
-        var changes: [String: JSONValue] = [Key.field: .string(target.rawValue)]
-        if target == .recorded {
-            changes[Self.recordedField] = try JSONDecoder().decode(
-                JSONValue.self, from: JSONEncoder().encode(pressed))
-        }
-        let added = registrations[pressed] == nil
-        if added, let registry {
-            registrations[pressed] = try registry.register(pressed) { [weak self] in
-                self?.fire(pressed)
-            }
-        }
-        do {
-            try LauncherSettings.setValues(changes, in: modules)
-        } catch {
-            if added, let registration = registrations.removeValue(forKey: pressed) {
-                registry?.unregister(registration)
-            }
-            throw error
-        }
-        update()
     }
 
     func use(_ key: Key) throws {
-        try key.save(to: modules)
+        try use(key, recording: nil)
+    }
+
+    private func use(_ key: Key, recording: Shortcut?) throws {
+        var changes: [String: JSONValue] = [Key.field: .string(key.rawValue)]
+        if let recording {
+            changes[Self.recordedField] = try JSONDecoder().decode(
+                JSONValue.self, from: JSONEncoder().encode(recording))
+        }
+        let added = try reserve(shortcuts(for: key, recording: recording))
+        do {
+            try LauncherSettings.setValues(changes, in: modules)
+        } catch {
+            release(added)
+            throw error
+        }
         update()
         if key == .commandSpace, !commandSpaceReaches {
             showGuide()
+        }
+    }
+
+    private func shortcuts(for key: Key, recording: Shortcut? = nil) -> [Shortcut] {
+        switch key {
+        case .commandSpace:
+            commandSpaceReaches ? [Self.commandSpace] : [Self.commandSpace, Self.optionSpace]
+
+        case .optionSpace: [Self.optionSpace]
+        case .recorded: [recording ?? Self.recorded(in: modules)].compactMap(\.self)
+        }
+    }
+
+    private func reserve(_ shortcuts: [Shortcut]) throws -> [Shortcut] {
+        guard let registry else { return [] }
+        var added: [Shortcut] = []
+        var refusal: (any Error)?
+        for shortcut in shortcuts where registrations[shortcut] == nil {
+            do {
+                registrations[shortcut] = try registry.register(shortcut) { [weak self] in
+                    self?.fire(shortcut)
+                }
+                added.append(shortcut)
+            } catch {
+                refusal = error
+            }
+        }
+        if let refusal, !shortcuts.contains(where: { registrations[$0] != nil }) {
+            throw refusal
+        }
+        return added
+    }
+
+    private func release(_ shortcuts: [Shortcut]) {
+        for shortcut in shortcuts {
+            if let registration = registrations.removeValue(forKey: shortcut) {
+                registry?.unregister(registration)
+            }
         }
     }
 
@@ -169,7 +195,7 @@ final class LauncherHotKeys {
         if spotlightHasCommandSpace, commandSpaceReaches {
             save(false, for: Self.confirmedField)
         }
-        let wanted = Set(wantedKeys.compactMap(shortcut(for:)))
+        let wanted = Set(shortcuts(for: key))
         for (held, registration) in registrations where !wanted.contains(held) {
             registry?.unregister(registration)
             registrations[held] = nil
