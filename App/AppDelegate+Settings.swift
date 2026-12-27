@@ -31,7 +31,7 @@ extension AppDelegate {
             speechModels: speechModels,
             colourKeys: ColourPickerKeysPage(modules: modules), statusItem: statusItem,
             menuBarAgenda: menuBar.agenda, calendars: CalendarSettings(modules: modules),
-            updates: updates,
+            updates: updates, showOnboarding: { [weak self] in self?.onboarding.show() },
             permissionsPage: PermissionsPage(modules: modules, permissions: permissions))
     }
 

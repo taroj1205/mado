@@ -190,7 +190,7 @@ final class ItemEditor {
     }
 
     func conflict(for hotkey: Shortcut, besides id: String) -> String? {
-        if LauncherHotKeys.Key.allCases.contains(where: { $0.shortcut == hotkey }) {
+        if LauncherHotKeys.owns(hotkey, in: modules) {
             return "Mado"
         }
         let switcherOn = modules?.isEnabled(WindowsModule.id) == true

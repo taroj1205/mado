@@ -1,4 +1,4 @@
-import AppCore
+public import AppCore
 import AppKit
 import Carbon.HIToolbox
 
@@ -118,5 +118,11 @@ enum HotKeyLabel {
             return "Key \(keyCode)"
         }
         return characters.uppercased()
+    }
+}
+
+extension Shortcut {
+    @MainActor public var title: String {
+        HotKeyLabel.keycaps(.shortcut(self)).joined()
     }
 }

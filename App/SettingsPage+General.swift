@@ -23,6 +23,7 @@ extension SettingsPage {
                         SettingsSwitch(
                             read: { OpenOnLaunch.isEnabled(in: context.modules) },
                             write: { try OpenOnLaunch.setEnabled($0, in: context.modules) })),
+                    .init("Onboarding", onboardingButton(context)),
                 ]),
             SettingsSection(
                 "Window",
@@ -33,13 +34,21 @@ extension SettingsPage {
         ]
     }
 
+    private static func onboardingButton(_ context: Context) -> SettingsButton {
+        let button = SettingsButton("Show Onboarding Again") { context.showOnboarding() }
+        button.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        button.isEnabled = context.modules != nil
+        return button
+    }
+
     static func hotKeyPopUp(
         _ hotKeys: LauncherHotKeys, _ modules: ModuleManager?
     ) -> SettingsPopUp {
         let popUp = SettingsPopUp {
             let current = hotKeys.key
-            let choices = LauncherHotKeys.Key.allCases.map { key in
-                SettingsPopUp.Choice(title: key.title, isSelected: key == current) {
+            let keys = LauncherHotKeys.Key.allCases.filter { $0 != .recorded || $0 == current }
+            let choices = keys.map { key in
+                SettingsPopUp.Choice(title: hotKeys.title(of: key), isSelected: key == current) {
                     try hotKeys.use(key)
                 }
             }

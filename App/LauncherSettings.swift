@@ -9,9 +9,12 @@ enum LauncherSettings {
     }
 
     static func setValue(_ value: JSONValue, for field: String, in modules: ModuleManager?) throws {
-        var values = values(modules)
-        values[field] = value
-        try modules?.setValue(values, for: key)
+        try setValues([field: value], in: modules)
+    }
+
+    static func setValues(_ changes: [String: JSONValue], in modules: ModuleManager?) throws {
+        let merged = values(modules).merging(changes) { _, new in new }
+        try modules?.setValue(merged, for: key)
     }
 
     private static func values(_ modules: ModuleManager?) -> [String: JSONValue] {

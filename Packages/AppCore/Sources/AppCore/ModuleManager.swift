@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import os
 
 @MainActor
@@ -16,6 +17,7 @@ public final class ModuleManager {
     private static let settingsKey = "core"
 
     public let commands: CommandRegistry
+    public let isNewInstall: Bool
     public private(set) var keysPaused = false
     public var onKeysPausedChange: (@MainActor () -> Void)?
 
@@ -38,6 +40,8 @@ public final class ModuleManager {
     public init(store: SettingsStore, commands: CommandRegistry = CommandRegistry()) throws {
         self.store = store
         self.commands = commands
+        isNewInstall = !FileManager.default.fileExists(
+            atPath: store.url.path(percentEncoded: false))
         let loaded = try store.load()
         settings = loaded
         states = try loaded.value(States.self, for: Self.settingsKey) ?? States()

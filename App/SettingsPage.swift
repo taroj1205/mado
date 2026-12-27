@@ -31,6 +31,7 @@ struct SettingsPage {
         let menuBarAgenda: MenuBarAgendaItem
         let calendars: CalendarSettings
         let updates: Updates
+        let showOnboarding: @MainActor () -> Void
         let permissionsPage: PermissionsPage
     }
 

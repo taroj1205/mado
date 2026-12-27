@@ -10,8 +10,9 @@ final class LauncherHotKeys {
     enum Key: String, LauncherSetting {
         case commandSpace = "command_space"
         case optionSpace = "option_space"
+        case recorded = "recorded"
 
-        static let allCases: [Self] = [.commandSpace, .optionSpace]
+        static let allCases: [Self] = [.commandSpace, .optionSpace, .recorded]
         static let field = "hotkey"
         static let fallback = Self.commandSpace
 
@@ -19,23 +20,27 @@ final class LauncherHotKeys {
             switch self {
             case .commandSpace: "⌘Space"
             case .optionSpace: "⌥Space"
+            case .recorded: "Recorded Key"
             }
-        }
-
-        var shortcut: Shortcut {
-            Shortcut(
-                keyCode: UInt32(kVK_Space), modifiers: self == .commandSpace ? .command : .option)
         }
     }
 
+    private static let commandSpace = Shortcut(keyCode: UInt32(kVK_Space), modifiers: .command)
+    private static let optionSpace = Shortcut(keyCode: UInt32(kVK_Space), modifiers: .option)
+    private static let recordedField = "recorded_hotkey"
     private static let confirmedField = "command_space_confirmed"
     private static let guideShownField = "spotlight_guide_shown"
     private static let guideWidth: CGFloat = 800
     private static let guideHeight: CGFloat = 660
     private static let guideRadius: CGFloat = 26
-    #if DEBUG
-        private static let areOff = UserDefaults.standard.bool(forKey: "MadoNoHotKey")
-    #endif
+
+    static var areOff: Bool {
+        #if DEBUG
+            UserDefaults.standard.bool(forKey: "MadoNoHotKey")
+        #else
+            false
+        #endif
+    }
 
     var onChange: (() -> Void)?
 
@@ -43,20 +48,21 @@ final class LauncherHotKeys {
     private let modules: ModuleManager?
     private let registry: HotKeyRegistry?
     private let pressed: () -> Void
-    private var registrations: [Key: HotKeyRegistration] = [:]
+    private var registrations: [Shortcut: HotKeyRegistration] = [:]
     private var observation: NSKeyValueObservation?
     private var guide: (window: NSWindow, view: SpotlightGuideView)?
 
     var key: Key {
-        Key.load(from: modules)
+        let stored = Key.load(from: modules)
+        return stored == .recorded && Self.recorded(in: modules) == nil ? .fallback : stored
+    }
+
+    var commandSpaceReaches: Bool {
+        LauncherSettings.value(Self.confirmedField, in: modules) == .bool(true)
     }
 
     private var spotlightHasCommandSpace: Bool {
-        SystemShortcutConflicts.conflict(for: Key.commandSpace.shortcut) == .spotlight
-    }
-
-    private var commandSpaceReaches: Bool {
-        LauncherSettings.value(Self.confirmedField, in: modules) == .bool(true)
+        SystemShortcutConflicts.conflict(for: Self.commandSpace) == .spotlight
     }
 
     init(modules: ModuleManager?, registry: HotKeyRegistry?, pressed: @escaping () -> Void) {
@@ -65,10 +71,20 @@ final class LauncherHotKeys {
         self.pressed = pressed
     }
 
+    static func owns(_ shortcut: Shortcut, in modules: ModuleManager?) -> Bool {
+        if shortcut == commandSpace || shortcut == optionSpace {
+            return true
+        }
+        return Key.load(from: modules) == .recorded && shortcut == recorded(in: modules)
+    }
+
+    private static func recorded(in modules: ModuleManager?) -> Shortcut? {
+        guard let value = LauncherSettings.value(recordedField, in: modules) else { return nil }
+        return try? JSONDecoder().decode(Shortcut.self, from: JSONEncoder().encode(value))
+    }
+
     static func makeRegistry() -> HotKeyRegistry? {
-        #if DEBUG
-            if areOff { return nil }
-        #endif
+        if areOff { return nil }
         do {
             return try HotKeyRegistry()
         } catch {
@@ -79,26 +95,99 @@ final class LauncherHotKeys {
     }
 
     static func pauseKeysIfOff(in modules: ModuleManager) {
-        #if DEBUG
-            if areOff { modules.setKeysPaused(true) }
-        #endif
+        if areOff { modules.setKeysPaused(true) }
     }
 
-    func start() {
+    func start(guidingFirstRun: Bool) {
         observation = SystemShortcutConflicts.observe { [weak self] in self?.update() }
         update()
         let shown = LauncherSettings.value(Self.guideShownField, in: modules) == .bool(true)
         if registry != nil, key == .commandSpace, spotlightHasCommandSpace, !shown {
             save(true, for: Self.guideShownField)
-            showGuide()
+            if guidingFirstRun {
+                showGuide()
+            }
+        }
+    }
+
+    func shortcut(for key: Key) -> Shortcut? {
+        switch key {
+        case .commandSpace: Self.commandSpace
+        case .optionSpace: Self.optionSpace
+        case .recorded: Self.recorded(in: modules)
+        }
+    }
+
+    func title(of key: Key) -> String {
+        shortcut(for: key)?.title ?? key.title
+    }
+
+    func record(_ pressed: Shortcut) throws {
+        switch pressed {
+        case Self.commandSpace: try use(.commandSpace)
+        case Self.optionSpace: try use(.optionSpace)
+        default: try use(.recorded, recording: pressed)
         }
     }
 
     func use(_ key: Key) throws {
-        try key.save(to: modules)
+        try use(key, recording: nil)
+    }
+
+    private func use(_ key: Key, recording: Shortcut?) throws {
+        var changes: [String: JSONValue] = [Key.field: .string(key.rawValue)]
+        if let recording {
+            changes[Self.recordedField] = try JSONDecoder().decode(
+                JSONValue.self, from: JSONEncoder().encode(recording))
+        }
+        let added = try reserve(shortcuts(for: key, recording: recording))
+        do {
+            try LauncherSettings.setValues(changes, in: modules)
+        } catch {
+            release(added)
+            throw error
+        }
         update()
         if key == .commandSpace, !commandSpaceReaches {
             showGuide()
+        }
+    }
+
+    private func shortcuts(for key: Key, recording: Shortcut? = nil) -> [Shortcut] {
+        switch key {
+        case .commandSpace:
+            commandSpaceReaches ? [Self.commandSpace] : [Self.commandSpace, Self.optionSpace]
+
+        case .optionSpace: [Self.optionSpace]
+        case .recorded: [recording ?? Self.recorded(in: modules)].compactMap(\.self)
+        }
+    }
+
+    private func reserve(_ shortcuts: [Shortcut]) throws -> [Shortcut] {
+        guard let registry else { return [] }
+        var added: [Shortcut] = []
+        var refusal: (any Error)?
+        for shortcut in shortcuts where registrations[shortcut] == nil {
+            do {
+                registrations[shortcut] = try registry.register(shortcut) { [weak self] in
+                    self?.fire(shortcut)
+                }
+                added.append(shortcut)
+            } catch {
+                refusal = error
+            }
+        }
+        if let refusal, !shortcuts.contains(where: { registrations[$0] != nil }) {
+            throw refusal
+        }
+        return added
+    }
+
+    private func release(_ shortcuts: [Shortcut]) {
+        for shortcut in shortcuts {
+            if let registration = registrations.removeValue(forKey: shortcut) {
+                registry?.unregister(registration)
+            }
         }
     }
 
@@ -106,14 +195,7 @@ final class LauncherHotKeys {
         if spotlightHasCommandSpace, commandSpaceReaches {
             save(false, for: Self.confirmedField)
         }
-        let wanted: Set<Key> =
-            if key == .optionSpace {
-                [.optionSpace]
-            } else if commandSpaceReaches {
-                [.commandSpace]
-            } else {
-                [.commandSpace, .optionSpace]
-            }
+        let wanted = Set(shortcuts(for: key))
         for (held, registration) in registrations where !wanted.contains(held) {
             registry?.unregister(registration)
             registrations[held] = nil
@@ -127,22 +209,22 @@ final class LauncherHotKeys {
         onChange?()
     }
 
-    private func register(_ key: Key) {
+    private func register(_ shortcut: Shortcut) {
         guard let registry else { return }
         do {
-            registrations[key] = try registry.register(key.shortcut) { [weak self] in
-                self?.fire(key)
+            registrations[shortcut] = try registry.register(shortcut) { [weak self] in
+                self?.fire(shortcut)
             }
         } catch {
             let reason = String(describing: error)
+            let title = shortcut.title
             logger.error(
-                "Launcher hotkey \(key.title, privacy: .public) failed: \(reason, privacy: .public)"
-            )
+                "Launcher hotkey \(title, privacy: .public) failed: \(reason, privacy: .public)")
         }
     }
 
-    private func fire(_ key: Key) {
-        if key == .commandSpace, !commandSpaceReaches, !spotlightHasCommandSpace {
+    private func fire(_ shortcut: Shortcut) {
+        if shortcut == Self.commandSpace, !commandSpaceReaches, !spotlightHasCommandSpace {
             save(true, for: Self.confirmedField)
             update()
         }
