@@ -76,6 +76,8 @@ final class Onboarding: NSObject, NSWindowDelegate {
             defer: true)
         made.titlebarAppearsTransparent = true
         made.titleVisibility = .hidden
+        made.toolbar = NSToolbar()
+        made.toolbarStyle = .unified
         made.title = "Welcome to Mado"
         made.isReleasedWhenClosed = false
         made.isOpaque = false
