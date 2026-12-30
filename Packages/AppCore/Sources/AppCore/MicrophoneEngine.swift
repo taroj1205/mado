@@ -1,5 +1,6 @@
 import AVFAudio
 import Foundation
+import os
 
 final class MicrophoneEngine: @unchecked Sendable {
     enum Failure: Error {
@@ -11,6 +12,7 @@ final class MicrophoneEngine: @unchecked Sendable {
 
     let queue = DispatchQueue(label: "\(Log.subsystem).microphone")
     private let makeEngine: @Sendable () -> AVAudioEngine
+    private let latest = OSAllocatedUnfairLock(initialState: 0)
     private var engine: AVAudioEngine?
     private var observer: (any NSObjectProtocol)?
 
@@ -23,7 +25,12 @@ final class MicrophoneEngine: @unchecked Sendable {
         onChange: @escaping @Sendable () -> Void,
         onFailure: @escaping @Sendable (any Error) -> Void
     ) {
+        let request = latest.withLock { count in
+            count += 1
+            return count
+        }
         queue.async {
+            guard self.latest.withLock({ $0 }) == request else { return }
             do {
                 try self.run(hear: hear, onChange: onChange)
             } catch {
@@ -33,6 +40,7 @@ final class MicrophoneEngine: @unchecked Sendable {
     }
 
     func close() {
+        latest.withLock { $0 += 1 }
         queue.async { self.tearDown() }
     }
 

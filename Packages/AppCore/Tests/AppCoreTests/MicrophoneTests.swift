@@ -114,6 +114,21 @@ import Testing
     }
 
     @MainActor
+    @Test func recordingsStoppedBeforeTheirEngineStartsNeverMakeOne() async throws {
+        let engines = try Engines(count: 3)
+        engines[0].startGate = DispatchSemaphore(value: 0)
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        engines[0].startGate?.signal()
+        await settle(microphone)
+        #expect(engines.made == 2)
+        #expect(microphone.isRunning)
+        microphone.stop()
+    }
+
+    @MainActor
     @Test func eachRecordingUsesANewEngineAfterStartFailure() async throws {
         let engines = try Engines(count: 3)
         engines[0].failsToStart = true
