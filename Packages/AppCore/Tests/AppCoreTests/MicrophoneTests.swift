@@ -16,6 +16,7 @@ import Testing
         var failsToStart = false
         var changesConfigurationOnStart = false
         var startGate: DispatchSemaphore?
+        let enteredStart = DispatchSemaphore(value: 0)
         private(set) var startedBeforeTimeout = false
 
         init(format: AVAudioFormat) throws {
@@ -26,6 +27,7 @@ import Testing
 
         override func start() throws {
             if let startGate {
+                enteredStart.signal()
                 let deadline = DispatchTime.now() + Self.startTimeout
                 startedBeforeTimeout = startGate.wait(timeout: deadline) == .success
             }
@@ -119,6 +121,13 @@ import Testing
         engines[0].startGate = DispatchSemaphore(value: 0)
         let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
         microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        let entered = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(
+                    returning: engines[0].enteredStart.wait(timeout: .now() + .seconds(5)))
+            }
+        }
+        try #require(entered == .success)
         microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
         microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
         engines[0].startGate?.signal()
