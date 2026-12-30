@@ -4,30 +4,23 @@ import os
 
 @MainActor
 public final class Microphone {
-    enum Failure: Error {
-        case noInput
-    }
-
     struct Chunk: Sendable {
+        let session: Int
         let samples: [Float]
         let sampleRate: Double
     }
 
-    private static let bus: AVAudioNodeBus = 0
-    private static let bufferSize: AVAudioFrameCount = 1_024
     nonisolated private static let silence = -50.0
     nonisolated private static let loud = -10.0
     nonisolated private static let decibelsPerPowerDecade = 10.0
 
-    private var engine: AVAudioEngine?
-    private let makeEngine: () -> AVAudioEngine
+    let hardware: MicrophoneEngine
     private let sampleRate: Double
     nonisolated private let pending = OSAllocatedUnfairLock<[Chunk]>(initialState: [])
     private var converter: AVAudioConverter?
     public private(set) var recorded: [Float] = []
     private var onLevel: (@MainActor (Double) -> Void)?
     private var onFailure: (@MainActor (any Error) -> Void)?
-    private var observer: (any NSObjectProtocol)?
     private var session = 0
 
     public var isRunning: Bool {
@@ -38,9 +31,9 @@ public final class Microphone {
         self.init(sampleRate: sampleRate, makeEngine: AVAudioEngine.init)
     }
 
-    init(sampleRate: Double, makeEngine: @escaping () -> AVAudioEngine) {
+    init(sampleRate: Double, makeEngine: @escaping @Sendable () -> AVAudioEngine) {
         self.sampleRate = sampleRate
-        self.makeEngine = makeEngine
+        hardware = MicrophoneEngine(makeEngine: makeEngine)
     }
 
     nonisolated private static func mono(at rate: Double) -> AVAudioFormat? {
@@ -65,25 +58,14 @@ public final class Microphone {
         return unsafe Array(UnsafeBufferPointer(start: channels[0], count: Int(buffer.frameLength)))
     }
 
-    nonisolated private static func tap(
-        into pending: OSAllocatedUnfairLock<[Chunk]>, _ send: @escaping @Sendable (Double) -> Void
-    ) -> AVAudioNodeTapBlock {
-        { buffer, _ in
-            let chunk = Chunk(samples: samples(of: buffer), sampleRate: buffer.format.sampleRate)
-            pending.withLock { $0.append(chunk) }
-            send(level(of: buffer))
-        }
-    }
-
     public func start(
         onLevel: @escaping @MainActor (Double) -> Void,
         onFailure: @escaping @MainActor (any Error) -> Void
-    ) throws {
+    ) {
         stop()
-        pending.withLock { $0 = [] }
-        try run()
         self.onLevel = onLevel
         self.onFailure = onFailure
+        open()
     }
 
     @discardableResult
@@ -93,9 +75,11 @@ public final class Microphone {
             recorded = []
             converter = nil
         }
+        drain()
         onLevel = nil
         onFailure = nil
-        tearDown()
+        session += 1
+        hardware.close()
         return recorded
     }
 
@@ -104,7 +88,7 @@ public final class Microphone {
             defer { queued = [] }
             return queued
         }
-        for chunk in chunks {
+        for chunk in chunks where chunk.session == session {
             record(chunk.samples, at: chunk.sampleRate)
         }
     }
@@ -134,49 +118,21 @@ public final class Microphone {
         recorded += Self.samples(of: output)
     }
 
-    private func run() throws {
-        let fresh = makeEngine()
-        let input = fresh.inputNode
-        let hardware = input.inputFormat(forBus: Self.bus)
-        guard hardware.channelCount > 0, hardware.sampleRate > 0 else { throw Failure.noInput }
+    private func open() {
         session += 1
         let current = session
-        input.installTap(
-            onBus: Self.bus, bufferSize: Self.bufferSize, format: nil,
-            block: Self.tap(into: pending) { [weak self] level in
-                DispatchQueue.main.async { self?.deliver(level, in: current) }
-            })
-        observer = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: fresh, queue: .main
-        ) { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self, self.session == current else { return }
-                self.restart()
-            }
+        hardware.open { [weak self, pending] buffer in
+            let chunk = Chunk(
+                session: current, samples: Self.samples(of: buffer),
+                sampleRate: buffer.format.sampleRate)
+            pending.withLock { $0.append(chunk) }
+            let level = Self.level(of: buffer)
+            DispatchQueue.main.async { self?.deliver(level, in: current) }
+        } onChange: { [weak self] in
+            DispatchQueue.main.async { self?.restart(in: current) }
+        } onFailure: { [weak self] error in
+            DispatchQueue.main.async { self?.fail(error, in: current) }
         }
-        do {
-            try fresh.start()
-        } catch {
-            if let observer {
-                NotificationCenter.default.removeObserver(observer)
-            }
-            observer = nil
-            input.removeTap(onBus: Self.bus)
-            fresh.stop()
-            throw error
-        }
-        engine = fresh
-    }
-
-    private func tearDown() {
-        if let observer {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        observer = nil
-        engine?.inputNode.removeTap(onBus: Self.bus)
-        engine?.stop()
-        engine = nil
-        drain()
     }
 
     private func deliver(_ level: Double, in delivered: Int) {
@@ -185,15 +141,17 @@ public final class Microphone {
         onLevel?(level)
     }
 
-    private func restart() {
-        guard isRunning else { return }
-        tearDown()
-        do {
-            try run()
-        } catch {
-            let failed = onFailure
-            stop()
-            failed?(error)
-        }
+    private func restart(in current: Int) {
+        guard current == session, isRunning else { return }
+        drain()
+        hardware.close()
+        open()
+    }
+
+    private func fail(_ error: any Error, in current: Int) {
+        guard current == session, isRunning else { return }
+        let failed = onFailure
+        stop()
+        failed?(error)
     }
 }
