@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/taroj1205/mado/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* **launcher:** welcome new installs with an onboarding window to pick the launcher hotkey ([#510](https://github.com/taroj1205/mado/issues/510)) ([a26c614](https://github.com/taroj1205/mado/commit/a26c6140e9e8c998d4ade9c3a266d6e630e497f9))
+
+
+### Bug Fixes
+
+* **dictation:** keep keyboard features on while the microphone starts ([#512](https://github.com/taroj1205/mado/issues/512)) ([8503acc](https://github.com/taroj1205/mado/commit/8503acc905ba0d26c56a7d17f89bb46b0fcf1d73)), refs [#511](https://github.com/taroj1205/mado/issues/511)
+* **settings:** check for updates from the app menu and Settings › About ([#506](https://github.com/taroj1205/mado/issues/506)) ([2e18139](https://github.com/taroj1205/mado/commit/2e181395742f8dff70c874ae07d148d7fa11aadd)), refs [#505](https://github.com/taroj1205/mado/issues/505)
+
 ## [0.3.0](https://github.com/taroj1205/mado/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
