@@ -1,5 +1,6 @@
 import AVFAudio
 import Foundation
+import os
 import Testing
 
 @testable import AppCore
@@ -11,8 +12,11 @@ import Testing
 
     private final class TestEngine: AVAudioEngine, @unchecked Sendable {
         private static let maximumFrames: AVAudioFrameCount = 1_024
+        private static let startTimeout: DispatchTimeInterval = .seconds(5)
         var failsToStart = false
         var changesConfigurationOnStart = false
+        var startGate: DispatchSemaphore?
+        private(set) var startedBeforeTimeout = false
 
         init(format: AVAudioFormat) throws {
             super.init()
@@ -21,11 +25,41 @@ import Testing
         }
 
         override func start() throws {
+            if let startGate {
+                let deadline = DispatchTime.now() + Self.startTimeout
+                startedBeforeTimeout = startGate.wait(timeout: deadline) == .success
+            }
             if changesConfigurationOnStart {
                 NotificationCenter.default.post(
                     name: .AVAudioEngineConfigurationChange, object: self)
             }
             if failsToStart { throw EngineFailure.formatNotSupported }
+        }
+    }
+
+    private final class Engines: Sendable {
+        private let prepared: [TestEngine]
+        private let taken = OSAllocatedUnfairLock(initialState: 0)
+
+        var made: Int {
+            taken.withLock { $0 }
+        }
+
+        init(count: Int) throws {
+            let format = try #require(
+                AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+            prepared = try (0..<count).map { _ in try TestEngine(format: format) }
+        }
+
+        func next() -> AVAudioEngine {
+            taken.withLock { made in
+                defer { made += 1 }
+                return prepared[made]
+            }
+        }
+
+        subscript(index: Int) -> TestEngine {
+            prepared[index]
         }
     }
 
@@ -67,47 +101,53 @@ import Testing
     }
 
     @MainActor
-    @Test func eachRecordingUsesANewEngineAfterStartFailure() throws {
-        let prepared = try (0..<3).map { _ in try TestEngine(format: hardwareFormat()) }
-        var engines: [TestEngine] = []
-        let microphone = Microphone(sampleRate: 16_000) {
-            let engine = prepared[engines.count]
-            engine.failsToStart = engines.isEmpty
-            engines.append(engine)
-            return engine
-        }
-        #expect(throws: EngineFailure.self) {
-            try microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
-        }
-        #expect(!microphone.isRunning)
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+    @Test func startingReturnsBeforeTheEngineFinishesStarting() async throws {
+        let engines = try Engines(count: 1)
+        engines[0].startGate = DispatchSemaphore(value: 0)
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        engines[0].startGate?.signal()
+        await settle(microphone)
+        #expect(engines[0].startedBeforeTimeout)
         #expect(microphone.isRunning)
-        #expect(engines.count == 2)
         microphone.stop()
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
-        #expect(engines.count == 3)
+    }
+
+    @MainActor
+    @Test func eachRecordingUsesANewEngineAfterStartFailure() async throws {
+        let engines = try Engines(count: 3)
+        engines[0].failsToStart = true
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
+        var failures = 0
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone)
+        #expect(!microphone.isRunning)
+        #expect(failures == 1)
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone)
+        #expect(microphone.isRunning)
+        #expect(engines.made == 2)
+        microphone.stop()
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone)
+        #expect(engines.made == 3)
+        #expect(failures == 1)
         microphone.stop()
     }
 
     @MainActor
     @Test func configurationChangeRebuildsEngineAfterNotificationReturns() async throws {
-        let prepared = try (0..<3).map { _ in try TestEngine(format: hardwareFormat()) }
-        var engines: [TestEngine] = []
-        let microphone = Microphone(sampleRate: 16_000) {
-            let engine = prepared[engines.count]
-            engines.append(engine)
-            return engine
-        }
+        let engines = try Engines(count: 3)
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
         var failures = 0
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone)
         microphone.record(tone(frames: 960, at: 48_000), at: 48_000)
         let samples = microphone.recorded
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engines[0])
-        #expect(engines.count == 1)
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-        #expect(engines.count == 2)
+        #expect(engines.made == 1)
+        await settle(microphone, rounds: 2)
+        #expect(engines.made == 2)
         #expect(microphone.isRunning)
         #expect(microphone.recorded == samples)
         #expect(failures == 0)
@@ -116,21 +156,13 @@ import Testing
 
     @MainActor
     @Test func configurationChangeDuringStartupRebuildsTheEngine() async throws {
-        let prepared = try (0..<3).map { _ in try TestEngine(format: hardwareFormat()) }
-        prepared[0].changesConfigurationOnStart = true
-        var engines: [TestEngine] = []
-        let microphone = Microphone(sampleRate: 16_000) {
-            let engine = prepared[engines.count]
-            engines.append(engine)
-            return engine
-        }
+        let engines = try Engines(count: 3)
+        engines[0].changesConfigurationOnStart = true
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
         var failures = 0
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
-        #expect(engines.count == 1)
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-        #expect(engines.count == 2)
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone, rounds: 2)
+        #expect(engines.made == 2)
         #expect(microphone.isRunning)
         #expect(failures == 0)
         microphone.stop()
@@ -138,51 +170,47 @@ import Testing
 
     @MainActor
     @Test func failedReconfigurationStopsOnceAndNextRecordingCanStart() async throws {
-        let prepared = try (0..<3).map { _ in try TestEngine(format: hardwareFormat()) }
-        prepared[1].failsToStart = true
-        var engines: [TestEngine] = []
-        let microphone = Microphone(sampleRate: 16_000) {
-            let engine = prepared[engines.count]
-            engines.append(engine)
-            return engine
-        }
+        let engines = try Engines(count: 3)
+        engines[1].failsToStart = true
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
         var failures = 0
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone)
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engines[0])
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
+        await settle(microphone, rounds: 2)
         #expect(!microphone.isRunning)
         #expect(failures == 1)
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in failures += 1 })
+        await settle(microphone)
         #expect(microphone.isRunning)
-        #expect(engines.count == 3)
+        #expect(engines.made == 3)
         #expect(failures == 1)
         microphone.stop()
     }
 
     @MainActor
     @Test func queuedConfigurationChangeDoesNotRestartANewerRecording() async throws {
-        let prepared = try (0..<3).map { _ in try TestEngine(format: hardwareFormat()) }
-        var engines: [TestEngine] = []
-        let microphone = Microphone(sampleRate: 16_000) {
-            let engine = prepared[engines.count]
-            engines.append(engine)
-            return engine
-        }
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        let engines = try Engines(count: 3)
+        let microphone = Microphone(sampleRate: 16_000, makeEngine: engines.next)
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        await settle(microphone)
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engines[0])
-        try microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-        #expect(engines.count == 2)
+        microphone.start(onLevel: { _ in () }, onFailure: { _ in () })
+        await settle(microphone, rounds: 2)
+        #expect(engines.made == 2)
         #expect(microphone.isRunning)
         microphone.stop()
     }
 
-    private func hardwareFormat() throws -> AVAudioFormat {
-        try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+    @MainActor
+    private func settle(_ microphone: Microphone, rounds: Int = 1) async {
+        for _ in 0..<rounds {
+            await withCheckedContinuation { continuation in
+                microphone.hardware.queue.async {
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
     }
 
     private func tone(frames: Int, at sampleRate: Double) -> [Float] {

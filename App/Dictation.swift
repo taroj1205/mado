@@ -108,16 +108,12 @@ final class Dictation {
         let file = models.location(of: installed)
         work = Task { [transcriber] in try? await transcriber.load(file) }
         pill.show(.ready(hint: Self.hint), on: screen)
-        do {
-            try microphone.start { [weak self] level in
-                self?.hear(level)
-            } onFailure: { [weak self] error in
-                self?.fail(error)
-            }
-            if settings().showsLiveText { showLiveText(with: file) }
-        } catch {
-            fail(error)
+        microphone.start { [weak self] level in
+            self?.hear(level)
+        } onFailure: { [weak self] error in
+            self?.fail(error)
         }
+        if settings().showsLiveText { showLiveText(with: file) }
     }
 
     private func showLiveText(with file: URL) {
