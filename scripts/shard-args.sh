@@ -18,7 +18,8 @@ for dir in Packages/*/Tests/* Tests/*; do
   while read -r suite; do
     suites+=("$target/$suite")
   done < <(
-    sed -nE 's/^(@[A-Za-z]+(\([^)]*\))? +)*@Suite(\([^)]*\))? +(@[A-Za-z]+ +)*(final +)?(struct|class|enum|actor) +([A-Za-z0-9_]+).*/\7/p' "$dir"/*.swift |
+    sed -nE -e '/@Suite[^{]*$/{N;s/\n/ /;}' \
+      -e 's/^(@[A-Za-z]+(\([^)]*\))? +)*@Suite(\(.*\))? +(@[A-Za-z]+ +)*(final +)?(struct|class|enum|actor) +([A-Za-z0-9_]+).*/\7/p' "$dir"/*.swift |
       LC_ALL=C sort
   )
 done
